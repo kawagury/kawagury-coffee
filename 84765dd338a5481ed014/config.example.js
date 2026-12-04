@@ -1,4 +1,4 @@
-// リポジトリ直下の config.js に同じ形で書き、API_URL を実デプロイ URL に置き換える。
+// このディレクトリの config.js に同じ形で書き、API_URL を実デプロイ URL に置き換える。
 // GitHub Pages 公開には config.js の commit / push が必要。
 window.APP_CONFIG = {
   // Deploy → Web app URL (ends with /exec)
