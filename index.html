@@ -23,6 +23,7 @@
 
     <section class="panel" aria-labelledby="form-heading" id="form-panel">
       <h2 id="form-heading">要否を書く</h2>
+      <p id="edit-hint" class="hint" hidden>この端末で送った内容を変更できます。</p>
       <form id="need-form" novalidate>
         <label>
           名前
@@ -39,7 +40,10 @@
           ひとこと <span class="optional">任意</span>
           <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
         </label>
-        <button type="submit" id="submit-btn">送信する</button>
+        <div class="form-actions">
+          <button type="submit" id="submit-btn">送信する</button>
+          <button type="button" id="cancel-btn" class="ghost-btn" hidden>取り消す</button>
+        </div>
         <p id="form-message" class="message" role="status" aria-live="polite"></p>
       </form>
     </section>
