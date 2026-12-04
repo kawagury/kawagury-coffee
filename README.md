@@ -2,6 +2,16 @@
 
 ログインなし・URL 共有の簡易サイトです。表示と入力は GitHub Pages、保存は Google スプレッドシート（Apps Script）が担当します。
 
+## 共有用 URL（難読パス）
+
+ルート（`/kawagury-coffee/`）は空ページです。参加者には次だけ共有してください。
+
+https://kawagury.github.io/kawagury-coffee/84765dd338a5481ed014/
+
+- パスを知らない人には中身が見えにくい想定です（秘密運用そのものではありません）
+- `robots.txt` でクロール抑止、ページにも `noindex` を付与しています
+- Public リポジトリのため、リポジトリを読めばパスは分かります
+
 ## できること
 
 - タイトル「お昼のドリップ」とその日の日付を表示
@@ -13,7 +23,7 @@
 
 | 役割 | 実体 |
 |---|---|
-| 画面 | このリポジトリ（GitHub Pages） |
+| 画面 | `84765dd338a5481ed014/`（GitHub Pages） |
 | 保存 | Google スプレッドシート |
 | API | `gas/Code.gs` を Web アプリとしてデプロイ |
 
@@ -34,10 +44,10 @@
 3. **デプロイ → 新しいデプロイ → ウェブアプリ**
    - 実行ユーザー: **自分**
    - アクセスできるユーザー: **全員**
-4. 発行 URL（`.../exec`）を `config.js` の `API_URL` に書く
-5. GitHub Pages を有効化し URL を共有
+4. 発行 URL（`.../exec`）を `84765dd338a5481ed014/config.js` の `API_URL` に書く
+5. GitHub Pages を有効化し、上記の難読 URL を共有する
 
-すでに旧版（Participants / 出欠）をデプロイ済みの場合は、`Code.gs` を差し替えたうえで **新バージョンとして再デプロイ**してください。`Days` と `Entries` タブが自動作成されます。
+すでに旧版をデプロイ済みの場合は、`Code.gs` を差し替えたうえで **新バージョンとして再デプロイ**してください。
 
 ## 使い方
 
@@ -50,17 +60,17 @@
 
 ## バージョン
 
-セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.0.1` のように表示します。
+セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.1.0` のように表示します。
 
 | ファイル | 役割 |
 |---|---|
-| `version.js` | 画面の表示バージョン |
+| `84765dd338a5481ed014/version.js` | 画面の表示バージョン |
 | `gas/Code.gs` の `APP_VERSION` | API のバージョン（レスポンスに含める） |
 
 変更を入れるたびに両方を同じ値へ上げてください。
 
-- 見た目や小さな修正 → PATCH（例: `1.0.0` → `1.0.1`）
-- 機能追加 → MINOR（例: `1.0.1` → `1.1.0`）
+- 見た目や小さな修正 → PATCH
+- 機能追加 → MINOR
 - 互換性のない変更 → MAJOR
 - `Code.gs` を直したら再デプロイ必須。画面と API の版がずれるとページに両方が出ます
 
@@ -69,18 +79,18 @@
 PR タイトル、PR 本文、レビューコメントなどの**先頭**にバージョンを付けます。
 
 ```text
-v1.0.1 バージョン表記ルールと config 手順を明記
+v1.1.0 難読 URL 化
 ```
 
 ```text
-v1.0.1
+v1.1.0
 
 - ...
 ```
 
 ## config.js の設定場所
 
-リポジトリ直下の [`config.js`](./config.js) です（GitHub Pages もここを読みます）。
+[`84765dd338a5481ed014/config.js`](./84765dd338a5481ed014/config.js) です。
 
 1. Google スプレッドシートで Apps Script をウェブアプリとしてデプロイ
 2. 発行された URL（末尾が `/exec`）をコピー
@@ -93,10 +103,9 @@ window.APP_CONFIG = {
 ```
 
 4. `config.js` を commit / push する（Pages 公開に必要）
-5. 参考用の雛形は `config.example.js`
+5. 参考用の雛形は同ディレクトリの `config.example.js`
 
-未設定（`YOUR_DEPLOYMENT_ID` のまま）だとデモ表示になります。  
-公開サイト: https://kawagury.github.io/kawagury-coffee/
+未設定（`YOUR_DEPLOYMENT_ID` のまま）だとデモ表示になります。
 
 ## 注意
 
@@ -106,10 +115,7 @@ window.APP_CONFIG = {
 
 ## ローカル確認
 
-`config.js` 未設定ならデモデータで表示されます。
-
 ```bash
 python3 -m http.server 8080
-# http://127.0.0.1:8080
+# http://127.0.0.1:8080/84765dd338a5481ed014/
 ```
-
