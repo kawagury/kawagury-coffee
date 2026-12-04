@@ -3,24 +3,63 @@
   const apiUrl = (config.API_URL || '').trim();
 
   const els = {
-    title: document.getElementById('event-title'),
-    subtitle: document.getElementById('event-subtitle'),
-    meta: document.getElementById('event-meta'),
-    when: document.getElementById('event-when'),
-    place: document.getElementById('event-place'),
-    form: document.getElementById('rsvp-form'),
+    title: document.getElementById('day-title'),
+    date: document.getElementById('day-date'),
+    status: document.getElementById('day-status'),
+    subtitle: document.getElementById('day-subtitle'),
+    formPanel: document.getElementById('form-panel'),
+    form: document.getElementById('need-form'),
     submit: document.getElementById('submit-btn'),
     formMessage: document.getElementById('form-message'),
-    list: document.getElementById('participant-list'),
+    list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
     counts: document.getElementById('counts'),
     orgPin: document.getElementById('org-pin'),
+    orgDate: document.getElementById('org-date'),
+    orgSetDay: document.getElementById('org-set-day'),
     orgActions: document.getElementById('org-actions'),
-    orgMessage: document.getElementById('org-message'),
-    organizer: document.getElementById('organizer')
+    orgMessage: document.getElementById('org-message')
   };
 
-  let state = { participants: [], event: null };
+  let state = { day: null, entries: [] };
+
+  function todayJst() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  }
+
+  function currentDate() {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('date');
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
+    return todayJst();
+  }
+
+  function setViewDate(date) {
+    const url = new URL(window.location.href);
+    if (date === todayJst()) {
+      url.searchParams.delete('date');
+    } else {
+      url.searchParams.set('date', date);
+    }
+    window.history.replaceState({}, '', url);
+    els.orgDate.value = date;
+  }
+
+  function formatDateJa(iso) {
+    const parts = iso.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return new Intl.DateTimeFormat('ja-JP', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'short'
+    }).format(d);
+  }
 
   function setMessage(el, text, isError) {
     el.textContent = text || '';
@@ -31,16 +70,15 @@
     return apiUrl && !apiUrl.includes('YOUR_DEPLOYMENT_ID');
   }
 
-  /**
-   * Apps Script + browser CORS: POST as text/plain avoids preflight.
-   */
   async function api(action, payload) {
     if (!isConfigured()) {
       throw new Error('config.js の API_URL を Apps Script の Web App URL に置き換えてください');
     }
 
     if (action === 'list') {
-      const url = apiUrl + (apiUrl.includes('?') ? '&' : '?') + 'action=list';
+      const date = (payload && payload.date) || currentDate();
+      const url = apiUrl + (apiUrl.includes('?') ? '&' : '?') +
+        'action=list&date=' + encodeURIComponent(date);
       const res = await fetch(url, { method: 'GET' });
       if (!res.ok) throw new Error('list_failed_' + res.status);
       return res.json();
@@ -57,16 +95,36 @@
     return res.json();
   }
 
-  function renderEvent(event) {
-    if (!event) return;
-    els.title.textContent = event.title || 'イベント';
-    els.subtitle.textContent = event.subtitle || '';
-    const hasWhen = Boolean(event.when);
-    const hasPlace = Boolean(event.place);
-    els.meta.hidden = !(hasWhen || hasPlace);
-    els.when.textContent = event.when || '—';
-    els.place.textContent = event.place || '—';
-    document.title = (event.title || 'kawagury coffee') + ' · kawagury coffee';
+  function renderDay(day) {
+    if (!day) return;
+    els.title.textContent = day.title || 'お昼のドリップ';
+    els.date.textContent = formatDateJa(day.date);
+    els.subtitle.textContent = day.subtitle || '';
+    els.status.hidden = false;
+    els.status.textContent = day.status;
+    els.status.className = 'day-status day-status--' + day.status;
+
+    const closed = day.status === 'お休み';
+    els.formPanel.classList.toggle('is-disabled', closed);
+    els.submit.disabled = closed;
+    Array.prototype.forEach.call(els.form.elements, function (el) {
+      if (el === els.submit) return;
+      el.disabled = closed;
+    });
+    if (closed) {
+      setMessage(els.formMessage, 'この日はお休みです', true);
+    } else if (els.formMessage.classList.contains('is-error') &&
+               els.formMessage.textContent.indexOf('お休み') !== -1) {
+      setMessage(els.formMessage, '');
+    }
+
+    document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
+    setViewDate(day.date);
+
+    var statusRadio = document.querySelector(
+      'input[name="day-status"][value="' + day.status + '"]'
+    );
+    if (statusRadio) statusRadio.checked = true;
   }
 
   function renderCounts(counts) {
@@ -75,15 +133,14 @@
       return;
     }
     els.counts.textContent =
-      '参加 ' + (counts['参加'] || 0) +
-      ' / 未定 ' + (counts['未定'] || 0) +
-      ' / 欠席 ' + (counts['欠席'] || 0) +
+      '必要 ' + (counts['必要'] || 0) +
+      ' / 不要 ' + (counts['不要'] || 0) +
       '（計 ' + (counts.total || 0) + '）';
   }
 
-  function renderList(participants) {
+  function renderList(entries) {
     els.list.innerHTML = '';
-    const items = participants || [];
+    const items = entries || [];
     els.empty.hidden = items.length > 0;
 
     items
@@ -100,8 +157,8 @@
         name.textContent = p.name;
 
         const badge = document.createElement('span');
-        badge.className = 'badge badge--' + p.status;
-        badge.textContent = p.status;
+        badge.className = 'badge badge--' + p.need;
+        badge.textContent = p.need;
 
         li.appendChild(name);
         li.appendChild(badge);
@@ -117,7 +174,7 @@
       });
   }
 
-  function renderOrganizerActions(participants) {
+  function renderOrganizerActions(entries) {
     const pin = els.orgPin.value.trim();
     if (!pin) {
       els.orgActions.hidden = true;
@@ -128,7 +185,7 @@
     els.orgActions.hidden = false;
     els.orgActions.innerHTML = '';
 
-    (participants || []).forEach(function (p) {
+    (entries || []).forEach(function (p) {
       const row = document.createElement('div');
       row.className = 'org-row';
 
@@ -141,15 +198,15 @@
       controls.style.alignItems = 'center';
 
       const select = document.createElement('select');
-      ['参加', '未定', '欠席'].forEach(function (status) {
+      ['必要', '不要'].forEach(function (need) {
         const opt = document.createElement('option');
-        opt.value = status;
-        opt.textContent = status;
-        if (status === p.status) opt.selected = true;
+        opt.value = need;
+        opt.textContent = need;
+        if (need === p.need) opt.selected = true;
         select.appendChild(opt);
       });
       select.addEventListener('change', function () {
-        updateStatus(p.id, select.value);
+        updateNeed(p.id, select.value);
       });
 
       const removeBtn = document.createElement('button');
@@ -157,7 +214,7 @@
       removeBtn.className = 'ghost-btn';
       removeBtn.textContent = '削除';
       removeBtn.addEventListener('click', function () {
-        removeParticipant(p.id);
+        removeEntry(p.id);
       });
 
       controls.appendChild(select);
@@ -172,25 +229,26 @@
     if (!data || !data.ok) {
       throw new Error((data && data.error) || 'unknown_error');
     }
-    state.participants = data.participants || [];
-    state.event = data.event || state.event;
-    renderEvent(state.event);
+    state.day = data.day || state.day;
+    state.entries = data.entries || [];
+    renderDay(state.day);
     renderCounts(data.counts);
-    renderList(state.participants);
-    renderOrganizerActions(state.participants);
+    renderList(state.entries);
+    renderOrganizerActions(state.entries);
   }
 
-  async function refresh() {
-    const data = await api('list');
+  async function refresh(date) {
+    const data = await api('list', { date: date || currentDate() });
     applyPayload(data);
   }
 
-  async function updateStatus(id, status) {
+  async function updateNeed(id, need) {
     setMessage(els.orgMessage, '更新中…');
     try {
       const data = await api('update', {
         id: id,
-        status: status,
+        need: need,
+        date: currentDate(),
         pin: els.orgPin.value.trim()
       });
       applyPayload(data);
@@ -200,12 +258,13 @@
     }
   }
 
-  async function removeParticipant(id) {
-    if (!window.confirm('この参加者を削除しますか？')) return;
+  async function removeEntry(id) {
+    if (!window.confirm('この行を削除しますか？')) return;
     setMessage(els.orgMessage, '削除中…');
     try {
       const data = await api('remove', {
         id: id,
+        date: currentDate(),
         pin: els.orgPin.value.trim()
       });
       applyPayload(data);
@@ -220,16 +279,24 @@
     if (msg.indexOf('API_URL') !== -1) return msg;
     if (msg.indexOf('invalid_pin') !== -1) return 'PIN が違います';
     if (msg.indexOf('name_required') !== -1) return '名前を入力してください';
-    if (msg.indexOf('Failed to fetch') !== -1) return '通信に失敗しました。API_URL とデプロイ設定を確認してください';
+    if (msg.indexOf('day_closed') !== -1) return 'この日はお休みです';
+    if (msg.indexOf('Failed to fetch') !== -1) {
+      return '通信に失敗しました。API_URL とデプロイ設定を確認してください';
+    }
     return 'エラー: ' + msg;
   }
 
   els.form.addEventListener('submit', async function (event) {
     event.preventDefault();
+    if (state.day && state.day.status === 'お休み') {
+      setMessage(els.formMessage, 'この日はお休みです', true);
+      return;
+    }
+
     const name = document.getElementById('name').value.trim();
     const note = document.getElementById('note').value.trim();
-    const statusInput = els.form.querySelector('input[name="status"]:checked');
-    const status = statusInput ? statusInput.value : '参加';
+    const needInput = els.form.querySelector('input[name="need"]:checked');
+    const need = needInput ? needInput.value : '必要';
 
     if (!name) {
       setMessage(els.formMessage, '名前を入力してください', true);
@@ -239,48 +306,92 @@
     els.submit.disabled = true;
     setMessage(els.formMessage, '送信中…');
     try {
-      const data = await api('add', { name: name, status: status, note: note });
+      const data = await api('add', {
+        name: name,
+        need: need,
+        note: note,
+        date: currentDate()
+      });
       applyPayload(data);
       els.form.reset();
-      const attend = els.form.querySelector('input[name="status"][value="参加"]');
-      if (attend) attend.checked = true;
+      const needDefault = els.form.querySelector('input[name="need"][value="必要"]');
+      if (needDefault) needDefault.checked = true;
       setMessage(els.formMessage, '登録しました');
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);
     } finally {
-      els.submit.disabled = false;
+      if (!(state.day && state.day.status === 'お休み')) {
+        els.submit.disabled = false;
+      }
     }
   });
 
   els.orgPin.addEventListener('input', function () {
-    renderOrganizerActions(state.participants);
+    renderOrganizerActions(state.entries);
     setMessage(els.orgMessage, '');
   });
 
-  // Demo data when API is not configured yet (local preview)
-  function showDemo() {
+  els.orgDate.addEventListener('change', function () {
+    const date = els.orgDate.value;
+    if (!date) return;
+    setViewDate(date);
+    if (!isConfigured()) {
+      showDemo(date);
+      return;
+    }
+    setMessage(els.orgMessage, '読み込み中…');
+    refresh(date)
+      .then(function () { setMessage(els.orgMessage, ''); })
+      .catch(function (err) {
+        setMessage(els.orgMessage, humanError(err), true);
+      });
+  });
+
+  els.orgSetDay.addEventListener('click', async function () {
+    const pin = els.orgPin.value.trim();
+    if (!pin) {
+      setMessage(els.orgMessage, 'PIN を入力してください', true);
+      return;
+    }
+    const date = els.orgDate.value || currentDate();
+    const statusInput = document.querySelector('input[name="day-status"]:checked');
+    const status = statusInput ? statusInput.value : '営業中';
+    setMessage(els.orgMessage, '反映中…');
+    try {
+      const data = await api('setDay', { date: date, status: status, pin: pin });
+      applyPayload(data);
+      setMessage(els.orgMessage, formatDateJa(date) + ' を「' + status + '」にしました');
+    } catch (err) {
+      setMessage(els.orgMessage, humanError(err), true);
+    }
+  });
+
+  function showDemo(date) {
+    const d = date || currentDate();
     applyPayload({
       ok: true,
-      event: {
-        title: '土曜のドリップ会',
+      day: {
+        title: 'お昼のドリップ',
         subtitle: '設定前のプレビュー表示です。config.js を埋めると本番データに切り替わります。',
-        when: '未設定',
-        place: '未設定'
+        date: d,
+        status: '営業中'
       },
-      participants: [
-        { id: '1', createdAt: '2026-01-01T00:00:00.000Z', name: 'サンプル太郎', status: '参加', note: 'お菓子持っていきます' },
-        { id: '2', createdAt: '2026-01-01T01:00:00.000Z', name: 'サンプル花子', status: '未定', note: '' }
+      entries: [
+        { id: '1', date: d, createdAt: '2026-01-01T00:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに' },
+        { id: '2', date: d, createdAt: '2026-01-01T01:00:00.000Z', name: 'サンプル花子', need: '不要', note: '' }
       ],
-      counts: { '参加': 1, '未定': 1, '欠席': 0, total: 2 }
+      counts: { '必要': 1, '不要': 1, total: 2 }
     });
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);
   }
+
+  els.orgDate.value = currentDate();
 
   if (!isConfigured()) {
     showDemo();
   } else {
     refresh().catch(function (err) {
-      els.title.textContent = '読み込みに失敗しました';
+      els.date.textContent = '読み込みに失敗しました';
       setMessage(els.formMessage, humanError(err), true);
     });
   }

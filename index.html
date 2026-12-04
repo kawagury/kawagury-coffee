@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="出欠・参加者の簡易集計" />
-  <title>kawagury coffee</title>
+  <meta name="description" content="お昼のドリップ要否の簡易集計" />
+  <title>お昼のドリップ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -15,39 +15,29 @@
 
   <main class="shell">
     <header class="brand">
-      <p class="brand__mark">kawagury coffee</p>
-      <h1 id="event-title">読み込み中…</h1>
-      <p id="event-subtitle" class="lede"></p>
-      <dl class="meta" id="event-meta" hidden>
-        <div>
-          <dt>とき</dt>
-          <dd id="event-when"></dd>
-        </div>
-        <div>
-          <dt>ところ</dt>
-          <dd id="event-place"></dd>
-        </div>
-      </dl>
+      <p class="brand__mark" id="day-title">お昼のドリップ</p>
+      <p id="day-date" class="day-date">読み込み中…</p>
+      <p id="day-status" class="day-status" hidden></p>
+      <p id="day-subtitle" class="lede"></p>
     </header>
 
-    <section class="panel" aria-labelledby="form-heading">
-      <h2 id="form-heading">参加を書く</h2>
-      <form id="rsvp-form" novalidate>
+    <section class="panel" aria-labelledby="form-heading" id="form-panel">
+      <h2 id="form-heading">要否を書く</h2>
+      <form id="need-form" novalidate>
         <label>
           名前
           <input id="name" name="name" type="text" maxlength="40" required autocomplete="nickname" placeholder="山田" />
         </label>
         <fieldset>
-          <legend>出欠</legend>
+          <legend>要否</legend>
           <div class="status-row">
-            <label class="choice"><input type="radio" name="status" value="参加" checked /> 参加</label>
-            <label class="choice"><input type="radio" name="status" value="未定" /> 未定</label>
-            <label class="choice"><input type="radio" name="status" value="欠席" /> 欠席</label>
+            <label class="choice"><input type="radio" name="need" value="必要" checked /> 必要</label>
+            <label class="choice"><input type="radio" name="need" value="不要" /> 不要</label>
           </div>
         </fieldset>
         <label>
           ひとこと <span class="optional">任意</span>
-          <input id="note" name="note" type="text" maxlength="120" placeholder="遅れていきます" />
+          <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
         </label>
         <button type="submit" id="submit-btn">送信する</button>
         <p id="form-message" class="message" role="status" aria-live="polite"></p>
@@ -56,21 +46,37 @@
 
     <section class="panel" aria-labelledby="list-heading">
       <div class="panel__head">
-        <h2 id="list-heading">参加者</h2>
+        <h2 id="list-heading">その日の一覧</h2>
         <p id="counts" class="counts"></p>
       </div>
-      <ul id="participant-list" class="people"></ul>
-      <p id="list-empty" class="empty" hidden>まだ誰もいません。最初の一行をどうぞ。</p>
+      <ul id="entry-list" class="people"></ul>
+      <p id="list-empty" class="empty" hidden>まだ誰も書いていません。</p>
     </section>
 
     <section class="panel panel--quiet" aria-labelledby="org-heading">
       <details id="organizer">
-        <summary id="org-heading">幹事メニュー</summary>
-        <p class="hint">スプレッドシートの Config にある PIN で削除・出欠変更ができます。イベント文言の編集はシート側が手早いです。</p>
+        <summary id="org-heading">管理者メニュー</summary>
+        <p class="hint">PIN で、その日の営業／お休みと一覧の修正ができます。</p>
         <label>
-          幹事 PIN
+          管理者 PIN
           <input id="org-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" />
         </label>
+
+        <div class="day-admin">
+          <label>
+            日付
+            <input id="org-date" type="date" />
+          </label>
+          <fieldset>
+            <legend>開催</legend>
+            <div class="status-row">
+              <label class="choice"><input type="radio" name="day-status" value="営業中" checked /> 営業中</label>
+              <label class="choice"><input type="radio" name="day-status" value="お休み" /> お休み</label>
+            </div>
+          </fieldset>
+          <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
+        </div>
+
         <div id="org-actions" class="org-actions" hidden></div>
         <p id="org-message" class="message" role="status" aria-live="polite"></p>
       </details>
