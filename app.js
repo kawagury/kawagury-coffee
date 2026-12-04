@@ -1,6 +1,7 @@
 (function () {
   const config = window.APP_CONFIG || {};
   const apiUrl = (config.API_URL || '').trim();
+  const STORAGE_PREFIX = 'kawagury-drip:';
 
   const els = {
     title: document.getElementById('day-title'),
@@ -8,8 +9,13 @@
     status: document.getElementById('day-status'),
     subtitle: document.getElementById('day-subtitle'),
     formPanel: document.getElementById('form-panel'),
+    formHeading: document.getElementById('form-heading'),
+    editHint: document.getElementById('edit-hint'),
     form: document.getElementById('need-form'),
+    name: document.getElementById('name'),
+    note: document.getElementById('note'),
     submit: document.getElementById('submit-btn'),
+    cancel: document.getElementById('cancel-btn'),
     formMessage: document.getElementById('form-message'),
     list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
@@ -21,7 +27,7 @@
     orgMessage: document.getElementById('org-message')
   };
 
-  let state = { day: null, entries: [] };
+  let state = { day: null, entries: [], mine: null };
 
   function todayJst() {
     return new Intl.DateTimeFormat('en-CA', {
@@ -37,6 +43,30 @@
     const q = params.get('date');
     if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
     return todayJst();
+  }
+
+  function storageKey(date) {
+    return STORAGE_PREFIX + date;
+  }
+
+  function loadMine(date) {
+    try {
+      const raw = localStorage.getItem(storageKey(date));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.id || !parsed.editToken) return null;
+      return parsed;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveMine(date, mine) {
+    localStorage.setItem(storageKey(date), JSON.stringify(mine));
+  }
+
+  function clearMine(date) {
+    localStorage.removeItem(storageKey(date));
   }
 
   function setViewDate(date) {
@@ -95,6 +125,52 @@
     return res.json();
   }
 
+  function syncMineFromList() {
+    if (!state.mine || !state.day) return;
+    const found = (state.entries || []).find(function (p) {
+      return p.id === state.mine.id;
+    });
+    if (!found) {
+      clearMine(state.day.date);
+      state.mine = null;
+      return;
+    }
+    state.mine = Object.assign({}, state.mine, {
+      name: found.name,
+      need: found.need,
+      note: found.note || '',
+      date: state.day.date
+    });
+    saveMine(state.day.date, state.mine);
+  }
+
+  function renderFormMode() {
+    const editing = Boolean(state.mine);
+    const closed = state.day && state.day.status === 'お休み';
+
+    els.formHeading.textContent = editing ? '自分の要否を変更' : '要否を書く';
+    els.editHint.hidden = !editing;
+    els.cancel.hidden = !editing;
+    els.submit.textContent = editing ? '変更する' : '送信する';
+
+    if (editing) {
+      els.name.value = state.mine.name || '';
+      els.note.value = state.mine.note || '';
+      const needRadio = els.form.querySelector(
+        'input[name="need"][value="' + (state.mine.need || '必要') + '"]'
+      );
+      if (needRadio) needRadio.checked = true;
+    }
+
+    els.formPanel.classList.toggle('is-disabled', Boolean(closed));
+    els.submit.disabled = Boolean(closed);
+    els.cancel.disabled = Boolean(closed);
+    Array.prototype.forEach.call(els.form.elements, function (el) {
+      if (el === els.submit || el === els.cancel) return;
+      el.disabled = Boolean(closed);
+    });
+  }
+
   function renderDay(day) {
     if (!day) return;
     els.title.textContent = day.title || 'お昼のドリップ';
@@ -104,20 +180,6 @@
     els.status.textContent = day.status;
     els.status.className = 'day-status day-status--' + day.status;
 
-    const closed = day.status === 'お休み';
-    els.formPanel.classList.toggle('is-disabled', closed);
-    els.submit.disabled = closed;
-    Array.prototype.forEach.call(els.form.elements, function (el) {
-      if (el === els.submit) return;
-      el.disabled = closed;
-    });
-    if (closed) {
-      setMessage(els.formMessage, 'この日はお休みです', true);
-    } else if (els.formMessage.classList.contains('is-error') &&
-               els.formMessage.textContent.indexOf('お休み') !== -1) {
-      setMessage(els.formMessage, '');
-    }
-
     document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
     setViewDate(day.date);
 
@@ -125,6 +187,15 @@
       'input[name="day-status"][value="' + day.status + '"]'
     );
     if (statusRadio) statusRadio.checked = true;
+
+    renderFormMode();
+
+    if (day.status === 'お休み') {
+      setMessage(els.formMessage, 'この日はお休みです', true);
+    } else if (els.formMessage.classList.contains('is-error') &&
+               els.formMessage.textContent.indexOf('お休み') !== -1) {
+      setMessage(els.formMessage, '');
+    }
   }
 
   function renderCounts(counts) {
@@ -142,6 +213,7 @@
     els.list.innerHTML = '';
     const items = entries || [];
     els.empty.hidden = items.length > 0;
+    const mineId = state.mine && state.mine.id;
 
     items
       .slice()
@@ -151,10 +223,11 @@
       .forEach(function (p, index) {
         const li = document.createElement('li');
         li.style.animationDelay = Math.min(index * 0.04, 0.4) + 's';
+        if (mineId && p.id === mineId) li.classList.add('is-mine');
 
         const name = document.createElement('span');
         name.className = 'person__name';
-        name.textContent = p.name;
+        name.textContent = p.name + (mineId && p.id === mineId ? '（自分）' : '');
 
         const badge = document.createElement('span');
         badge.className = 'badge badge--' + p.need;
@@ -231,6 +304,22 @@
     }
     state.day = data.day || state.day;
     state.entries = data.entries || [];
+
+    if (data.editToken && data.id) {
+      state.mine = {
+        id: data.id,
+        editToken: data.editToken,
+        name: (data.mine && data.mine.name) || els.name.value.trim(),
+        need: (data.mine && data.mine.need) || '必要',
+        note: (data.mine && data.mine.note) || '',
+        date: state.day.date
+      };
+      saveMine(state.day.date, state.mine);
+    } else if (state.day) {
+      state.mine = loadMine(state.day.date);
+      syncMineFromList();
+    }
+
     renderDay(state.day);
     renderCounts(data.counts);
     renderList(state.entries);
@@ -278,6 +367,9 @@
     const msg = String(err && err.message ? err.message : err);
     if (msg.indexOf('API_URL') !== -1) return msg;
     if (msg.indexOf('invalid_pin') !== -1) return 'PIN が違います';
+    if (msg.indexOf('invalid_edit_token') !== -1) {
+      return 'この端末の編集権限が見つかりません。もう一度送信するか、管理者に依頼してください';
+    }
     if (msg.indexOf('name_required') !== -1) return '名前を入力してください';
     if (msg.indexOf('day_closed') !== -1) return 'この日はお休みです';
     if (msg.indexOf('Failed to fetch') !== -1) {
@@ -293,8 +385,8 @@
       return;
     }
 
-    const name = document.getElementById('name').value.trim();
-    const note = document.getElementById('note').value.trim();
+    const name = els.name.value.trim();
+    const note = els.note.value.trim();
     const needInput = els.form.querySelector('input[name="need"]:checked');
     const need = needInput ? needInput.value : '必要';
 
@@ -304,25 +396,60 @@
     }
 
     els.submit.disabled = true;
-    setMessage(els.formMessage, '送信中…');
+    setMessage(els.formMessage, state.mine ? '変更中…' : '送信中…');
     try {
-      const data = await api('add', {
-        name: name,
-        need: need,
-        note: note,
-        date: currentDate()
-      });
+      let data;
+      if (state.mine) {
+        data = await api('selfUpdate', {
+          id: state.mine.id,
+          editToken: state.mine.editToken,
+          name: name,
+          need: need,
+          note: note,
+          date: currentDate()
+        });
+      } else {
+        data = await api('add', {
+          name: name,
+          need: need,
+          note: note,
+          date: currentDate()
+        });
+      }
       applyPayload(data);
-      els.form.reset();
-      const needDefault = els.form.querySelector('input[name="need"][value="必要"]');
-      if (needDefault) needDefault.checked = true;
-      setMessage(els.formMessage, '登録しました');
+      setMessage(els.formMessage, state.mine ? '変更しました' : '登録しました');
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);
     } finally {
       if (!(state.day && state.day.status === 'お休み')) {
         els.submit.disabled = false;
       }
+    }
+  });
+
+  els.cancel.addEventListener('click', async function () {
+    if (!state.mine) return;
+    if (!window.confirm('自分の回答を取り消しますか？')) return;
+    setMessage(els.formMessage, '取り消し中…');
+    els.cancel.disabled = true;
+    try {
+      const date = currentDate();
+      const data = await api('selfRemove', {
+        id: state.mine.id,
+        editToken: state.mine.editToken,
+        date: date
+      });
+      clearMine(date);
+      state.mine = null;
+      applyPayload(data);
+      els.form.reset();
+      const needDefault = els.form.querySelector('input[name="need"][value="必要"]');
+      if (needDefault) needDefault.checked = true;
+      setMessage(els.formMessage, '取り消しました');
+    } catch (err) {
+      setMessage(els.formMessage, humanError(err), true);
+    } finally {
+      els.cancel.disabled = false;
     }
   });
 
@@ -368,6 +495,7 @@
 
   function showDemo(date) {
     const d = date || currentDate();
+    const saved = loadMine(d);
     applyPayload({
       ok: true,
       day: {
@@ -379,7 +507,14 @@
       entries: [
         { id: '1', date: d, createdAt: '2026-01-01T00:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに' },
         { id: '2', date: d, createdAt: '2026-01-01T01:00:00.000Z', name: 'サンプル花子', need: '不要', note: '' }
-      ],
+      ].concat(saved ? [{
+        id: saved.id,
+        date: d,
+        createdAt: '2026-01-01T02:00:00.000Z',
+        name: saved.name || 'あなた',
+        need: saved.need || '必要',
+        note: saved.note || ''
+      }] : []),
       counts: { '必要': 1, '不要': 1, total: 2 }
     });
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);

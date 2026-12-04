@@ -6,7 +6,9 @@
  * Spreadsheet tabs:
  *   Config: key | value
  *   Days: date | status   (営業中 / お休み)
- *   Entries: id | date | createdAt | name | need | note | active
+ *   Entries: id | date | createdAt | name | need | note | active | editToken
+ *
+ * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  */
 
 var SHEET_CONFIG = 'Config';
@@ -35,6 +37,12 @@ function handle_(e, method) {
     }
     if (action === 'add') {
       return json_(addEntry_(params));
+    }
+    if (action === 'selfUpdate') {
+      return json_(selfUpdateEntry_(params));
+    }
+    if (action === 'selfRemove') {
+      return json_(selfRemoveEntry_(params));
     }
     if (action === 'update') {
       requirePin_(params);
@@ -106,7 +114,6 @@ function ensureSheets_() {
       ['organizerPin', '1234']
     ]);
   } else {
-    // Keep existing pin; ensure title defaults exist
     var map = configMap_();
     if (!map.title) setConfig_('title', 'お昼のドリップ');
     if (!map.subtitle) setConfig_('subtitle', 'その日の要否を書いて共有');
@@ -118,11 +125,22 @@ function ensureSheets_() {
     days.getRange(1, 1, 1, 2).setValues([['date', 'status']]);
   }
 
-  if (!ss.getSheetByName(SHEET_ENTRIES)) {
-    var entries = ss.insertSheet(SHEET_ENTRIES);
-    entries.getRange(1, 1, 1, 7).setValues([[
-      'id', 'date', 'createdAt', 'name', 'need', 'note', 'active'
+  var entries = ss.getSheetByName(SHEET_ENTRIES);
+  if (!entries) {
+    entries = ss.insertSheet(SHEET_ENTRIES);
+    entries.getRange(1, 1, 1, 8).setValues([[
+      'id', 'date', 'createdAt', 'name', 'need', 'note', 'active', 'editToken'
     ]]);
+  } else {
+    var lastCol = Math.max(entries.getLastColumn(), 1);
+    var headers = entries.getRange(1, 1, 1, lastCol).getValues()[0];
+    var hasToken = false;
+    for (var h = 0; h < headers.length; h++) {
+      if (String(headers[h]) === 'editToken') hasToken = true;
+    }
+    if (!hasToken) {
+      entries.getRange(1, 8).setValue('editToken');
+    }
   }
 
   var sheet1 = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
@@ -167,7 +185,6 @@ function getDayStatus_(date) {
       if (DAY_STATUSES.indexOf(status) !== -1) return status;
     }
   }
-  // 未設定の日は営業中扱い
   return '営業中';
 }
 
@@ -250,11 +267,17 @@ function addEntry_(params) {
   if (note.length > 120) throw new Error('note_too_long');
 
   var id = Utilities.getUuid();
+  var editToken = Utilities.getUuid();
   var createdAt = new Date().toISOString();
   ss_().getSheetByName(SHEET_ENTRIES).appendRow([
-    id, date, createdAt, name, need, note, 1
+    id, date, createdAt, name, need, note, 1, editToken
   ]);
-  return listPayload_(date);
+
+  var payload = listPayload_(date);
+  payload.id = id;
+  payload.editToken = editToken;
+  payload.mine = { id: id, name: name, need: need, note: note, date: date };
+  return payload;
 }
 
 function findEntryRow_(id) {
@@ -273,19 +296,24 @@ function requirePin_(params) {
   if (!expected || given !== expected) throw new Error('invalid_pin');
 }
 
-function updateEntry_(params) {
-  var id = String(params.id || '');
-  var row = findEntryRow_(id);
-  if (row < 0) throw new Error('not_found');
+function requireEditToken_(row, params) {
   var sheet = ss_().getSheetByName(SHEET_ENTRIES);
-  var date = sheet.getRange(row, 2).getValue();
-  var dateStr = date instanceof Date
-    ? Utilities.formatDate(date, TZ, 'yyyy-MM-dd')
-    : String(date || '');
+  var expected = String(sheet.getRange(row, 8).getValue() || '');
+  var given = String(params.editToken || '');
+  if (!expected || !given || expected !== given) {
+    throw new Error('invalid_edit_token');
+  }
+  if (String(sheet.getRange(row, 7).getValue()) === '0') {
+    throw new Error('not_found');
+  }
+}
 
+function writeEntryFields_(row, params) {
+  var sheet = ss_().getSheetByName(SHEET_ENTRIES);
   if (params.name != null) {
     var name = String(params.name).trim();
     if (!name) throw new Error('name_required');
+    if (name.length > 40) throw new Error('name_too_long');
     sheet.getRange(row, 4).setValue(name);
   }
   if (params.need != null) {
@@ -294,8 +322,60 @@ function updateEntry_(params) {
     sheet.getRange(row, 5).setValue(need);
   }
   if (params.note != null) {
-    sheet.getRange(row, 6).setValue(String(params.note).trim());
+    var note = String(params.note).trim();
+    if (note.length > 120) throw new Error('note_too_long');
+    sheet.getRange(row, 6).setValue(note);
   }
+}
+
+function entryDateStr_(row) {
+  var sheet = ss_().getSheetByName(SHEET_ENTRIES);
+  var date = sheet.getRange(row, 2).getValue();
+  return date instanceof Date
+    ? Utilities.formatDate(date, TZ, 'yyyy-MM-dd')
+    : String(date || '');
+}
+
+function selfUpdateEntry_(params) {
+  var id = String(params.id || '');
+  var row = findEntryRow_(id);
+  if (row < 0) throw new Error('not_found');
+  requireEditToken_(row, params);
+
+  var dateStr = entryDateStr_(row);
+  if (getDayStatus_(dateStr) === 'お休み') throw new Error('day_closed');
+
+  writeEntryFields_(row, params);
+  var payload = listPayload_(params.date || dateStr);
+  payload.id = id;
+  payload.editToken = String(params.editToken);
+  payload.mine = {
+    id: id,
+    name: String(ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 4).getValue()),
+    need: String(ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 5).getValue()),
+    note: String(ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 6).getValue() || ''),
+    date: dateStr
+  };
+  return payload;
+}
+
+function selfRemoveEntry_(params) {
+  var id = String(params.id || '');
+  var row = findEntryRow_(id);
+  if (row < 0) throw new Error('not_found');
+  requireEditToken_(row, params);
+
+  var dateStr = entryDateStr_(row);
+  ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 7).setValue(0);
+  return listPayload_(params.date || dateStr);
+}
+
+function updateEntry_(params) {
+  var id = String(params.id || '');
+  var row = findEntryRow_(id);
+  if (row < 0) throw new Error('not_found');
+  var dateStr = entryDateStr_(row);
+  writeEntryFields_(row, params);
   return listPayload_(params.date || dateStr);
 }
 
@@ -303,12 +383,8 @@ function removeEntry_(params) {
   var id = String(params.id || '');
   var row = findEntryRow_(id);
   if (row < 0) throw new Error('not_found');
-  var sheet = ss_().getSheetByName(SHEET_ENTRIES);
-  var date = sheet.getRange(row, 2).getValue();
-  var dateStr = date instanceof Date
-    ? Utilities.formatDate(date, TZ, 'yyyy-MM-dd')
-    : String(date || '');
-  sheet.getRange(row, 7).setValue(0);
+  var dateStr = entryDateStr_(row);
+  ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 7).setValue(0);
   return listPayload_(params.date || dateStr);
 }
 
