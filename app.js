@@ -24,10 +24,21 @@
     orgDate: document.getElementById('org-date'),
     orgSetDay: document.getElementById('org-set-day'),
     orgActions: document.getElementById('org-actions'),
-    orgMessage: document.getElementById('org-message')
+    orgMessage: document.getElementById('org-message'),
+    version: document.getElementById('app-version')
   };
 
-  let state = { day: null, entries: [], mine: null };
+  let state = { day: null, entries: [], mine: null, apiVersion: null };
+  const appVersion = String(window.APP_VERSION || '0.0.0');
+
+  function renderVersion() {
+    if (!els.version) return;
+    if (state.apiVersion && state.apiVersion !== appVersion) {
+      els.version.textContent = 'v' + appVersion + ' / API v' + state.apiVersion;
+      return;
+    }
+    els.version.textContent = 'v' + appVersion;
+  }
 
   function todayJst() {
     return new Intl.DateTimeFormat('en-CA', {
@@ -304,6 +315,8 @@
     }
     state.day = data.day || state.day;
     state.entries = data.entries || [];
+    if (data.version) state.apiVersion = String(data.version);
+    renderVersion();
 
     if (data.editToken && data.id) {
       state.mine = {
@@ -498,6 +511,7 @@
     const saved = loadMine(d);
     applyPayload({
       ok: true,
+      version: appVersion,
       day: {
         title: 'お昼のドリップ',
         subtitle: '設定前のプレビュー表示です。config.js を埋めると本番データに切り替わります。',
@@ -521,6 +535,7 @@
   }
 
   els.orgDate.value = currentDate();
+  renderVersion();
 
   if (!isConfigured()) {
     showDemo();
