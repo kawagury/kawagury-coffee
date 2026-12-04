@@ -423,6 +423,19 @@ details summary::-webkit-details-marker {
   padding: 0.3rem 0.4rem;
 }
 
+.site-footer {
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.15rem 0;
+  text-align: right;
+}
+
+.site-footer p {
+  margin: 0;
+  color: rgba(196, 180, 164, 0.72);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+
 @media (max-width: 480px) {
   .shell {
     width: min(100% - 1.25rem, 640px);

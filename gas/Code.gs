@@ -11,6 +11,7 @@
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  */
 
+var APP_VERSION = '1.0.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
@@ -242,6 +243,7 @@ function listPayload_(dateParam) {
   var dayStatus = getDayStatus_(date);
   return {
     ok: true,
+    version: APP_VERSION,
     day: {
       date: date,
       status: dayStatus,
