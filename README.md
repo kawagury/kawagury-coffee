@@ -50,7 +50,7 @@
 
 ## バージョン
 
-セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.0.0` のように表示します。
+セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.0.1` のように表示します。
 
 | ファイル | 役割 |
 |---|---|
@@ -63,6 +63,40 @@
 - 機能追加 → MINOR（例: `1.0.1` → `1.1.0`）
 - 互換性のない変更 → MAJOR
 - `Code.gs` を直したら再デプロイ必須。画面と API の版がずれるとページに両方が出ます
+
+### PR・コメントの書き方
+
+PR タイトル、PR 本文、レビューコメントなどの**先頭**にバージョンを付けます。
+
+```text
+v1.0.1 バージョン表記ルールと config 手順を明記
+```
+
+```text
+v1.0.1
+
+- ...
+```
+
+## config.js の設定場所
+
+リポジトリ直下の [`config.js`](./config.js) です（GitHub Pages もここを読みます）。
+
+1. Google スプレッドシートで Apps Script をウェブアプリとしてデプロイ
+2. 発行された URL（末尾が `/exec`）をコピー
+3. `config.js` を開き、次のように書き換える
+
+```js
+window.APP_CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/実際のデプロイID/exec'
+};
+```
+
+4. `config.js` を commit / push する（Pages 公開に必要）
+5. 参考用の雛形は `config.example.js`
+
+未設定（`YOUR_DEPLOYMENT_ID` のまま）だとデモ表示になります。  
+公開サイト: https://kawagury.github.io/kawagury-coffee/
 
 ## 注意
 
@@ -78,3 +112,4 @@
 python3 -m http.server 8080
 # http://127.0.0.1:8080
 ```
+
