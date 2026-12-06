@@ -4,8 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="" />
+  <meta name="description" content="お昼のドリップ要否" />
+  <meta name="theme-color" content="#1c1410" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="昼ドリップ" />
   <title>お昼のドリップ</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -80,6 +87,19 @@
             </div>
           </fieldset>
           <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
+        </div>
+
+        <div class="pin-admin">
+          <h3 class="subhead">PIN の変更</h3>
+          <label>
+            新しい PIN（4〜32文字・英数字）
+            <input id="org-new-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
+          </label>
+          <label>
+            新しい PIN（確認）
+            <input id="org-new-pin-confirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
+          </label>
+          <button type="button" id="org-change-pin" class="secondary-btn">PIN を変更</button>
         </div>
 
         <div id="org-actions" class="org-actions" hidden></div>

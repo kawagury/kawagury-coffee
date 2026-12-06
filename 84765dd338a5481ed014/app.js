@@ -23,6 +23,9 @@
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
     orgSetDay: document.getElementById('org-set-day'),
+    orgNewPin: document.getElementById('org-new-pin'),
+    orgNewPinConfirm: document.getElementById('org-new-pin-confirm'),
+    orgChangePin: document.getElementById('org-change-pin'),
     orgActions: document.getElementById('org-actions'),
     orgMessage: document.getElementById('org-message'),
     version: document.getElementById('app-version')
@@ -380,6 +383,10 @@
     const msg = String(err && err.message ? err.message : err);
     if (msg.indexOf('API_URL') !== -1) return msg;
     if (msg.indexOf('invalid_pin') !== -1) return 'PIN が違います';
+    if (msg.indexOf('new_pin_required') !== -1) return '新しい PIN を入力してください';
+    if (msg.indexOf('bad_new_pin') !== -1) {
+      return '新しい PIN は 4〜32 文字の英数字（と _ -）にしてください';
+    }
     if (msg.indexOf('invalid_edit_token') !== -1) {
       return 'この端末の編集権限が見つかりません。もう一度送信するか、管理者に依頼してください';
     }
@@ -501,6 +508,44 @@
       const data = await api('setDay', { date: date, status: status, pin: pin });
       applyPayload(data);
       setMessage(els.orgMessage, formatDateJa(date) + ' を「' + status + '」にしました');
+    } catch (err) {
+      setMessage(els.orgMessage, humanError(err), true);
+    }
+  });
+
+  els.orgChangePin.addEventListener('click', async function () {
+    const pin = els.orgPin.value.trim();
+    const next = els.orgNewPin.value.trim();
+    const confirm = els.orgNewPinConfirm.value.trim();
+    if (!pin) {
+      setMessage(els.orgMessage, '現在の PIN を上の欄に入力してください', true);
+      return;
+    }
+    if (!next) {
+      setMessage(els.orgMessage, '新しい PIN を入力してください', true);
+      return;
+    }
+    if (next !== confirm) {
+      setMessage(els.orgMessage, '新しい PIN の確認が一致しません', true);
+      return;
+    }
+    if (next.length < 4 || next.length > 32 || !/^[0-9A-Za-z_-]+$/.test(next)) {
+      setMessage(els.orgMessage, '新しい PIN は 4〜32 文字の英数字（と _ -）にしてください', true);
+      return;
+    }
+    setMessage(els.orgMessage, 'PIN 変更中…');
+    try {
+      const data = await api('changePin', {
+        pin: pin,
+        newPin: next,
+        date: currentDate()
+      });
+      applyPayload(data);
+      els.orgPin.value = next;
+      els.orgNewPin.value = '';
+      els.orgNewPinConfirm.value = '';
+      renderOrganizerActions(state.entries);
+      setMessage(els.orgMessage, 'PIN を変更しました。新しい PIN で続行できます');
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }

@@ -11,7 +11,7 @@
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  */
 
-var APP_VERSION = '1.1.0'; // version.js と揃える
+var APP_VERSION = '1.2.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
@@ -56,6 +56,10 @@ function handle_(e, method) {
     if (action === 'setDay') {
       requirePin_(params);
       return json_(setDay_(params));
+    }
+    if (action === 'changePin') {
+      requirePin_(params);
+      return json_(changePin_(params));
     }
     return json_({ ok: false, error: 'unknown_action' });
   } catch (err) {
@@ -396,4 +400,15 @@ function setDay_(params) {
   if (DAY_STATUSES.indexOf(status) === -1) throw new Error('bad_day_status');
   upsertDay_(date, status);
   return listPayload_(date);
+}
+
+function changePin_(params) {
+  var next = String(params.newPin || '').trim();
+  if (!next) throw new Error('new_pin_required');
+  if (next.length < 4 || next.length > 32) throw new Error('bad_new_pin');
+  if (!/^[0-9A-Za-z_-]+$/.test(next)) throw new Error('bad_new_pin');
+  setConfig_('organizerPin', next);
+  var payload = listPayload_(params.date);
+  payload.pinChanged = true;
+  return payload;
 }

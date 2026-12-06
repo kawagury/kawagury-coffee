@@ -361,10 +361,24 @@ button:disabled {
   border-color: rgba(196, 180, 164, 0.35);
 }
 
-.day-admin {
+.day-admin,
+.pin-admin {
   display: grid;
   gap: 0.85rem;
   padding-top: 0.25rem;
+}
+
+.pin-admin {
+  margin-top: 0.35rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.subhead {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .form-actions {
