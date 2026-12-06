@@ -11,7 +11,7 @@
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  */
 
-var APP_VERSION = '1.2.0'; // version.js と揃える
+var APP_VERSION = '1.2.1'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
