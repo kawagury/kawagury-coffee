@@ -60,7 +60,7 @@ https://kawagury.github.io/kawagury-coffee/84765dd338a5481ed014/
 
 ## バージョン
 
-セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.2.0` のように表示します。
+セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.2.1` のように表示します。
 
 | ファイル | 役割 |
 |---|---|
@@ -79,11 +79,11 @@ https://kawagury.github.io/kawagury-coffee/84765dd338a5481ed014/
 PR タイトル、PR 本文、レビューコメントなどの**先頭**にバージョンを付けます。
 
 ```text
-v1.2.0 管理者PIN変更とホーム画面アイコン
+v1.2.1 ホーム画面アイコンの白枠を解消
 ```
 
 ```text
-v1.2.0
+v1.2.1
 
 - ...
 ```
