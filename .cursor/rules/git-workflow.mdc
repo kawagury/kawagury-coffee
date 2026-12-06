@@ -21,6 +21,10 @@ When the user asks to commit, push, open a PR, or says work is ready to ship:
 
 - Merge the PR on GitHub (the agent does not merge unless explicitly asked)
 
+## Language
+
+Use Japanese for chat replies, commit messages, PR titles/bodies, and review comments. Code identifiers may stay in English.
+
 ## Public repo hygiene
 
 This repository is public. Avoid personal or private-looking wording in code, comments, docs, commits, and PRs (for example owner-specific labels, private nicknames, or “for my settings” style notes). Prefer neutral, project-facing language.
