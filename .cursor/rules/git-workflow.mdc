@@ -1,0 +1,32 @@
+---
+description: Local agent handles commit/push/PR; user merges on GitHub
+alwaysApply: true
+---
+
+# Git workflow (kawagury-coffee)
+
+This repo uses a local-agent git workflow (overrides the default “show commands only” policy).
+
+## Agent does
+
+When the user asks to commit, push, open a PR, or says work is ready to ship:
+
+1. Create a feature branch if not already on one (do not commit directly on `main` unless asked)
+2. `git add` relevant files (never secrets: `.env`, credentials, private keys)
+3. `git commit` with a concise message (why over what); follow version prefix style when applicable (`v1.2.1 …`)
+4. `git push -u origin HEAD` when needed
+5. `gh pr create` against `main` and return the PR URL
+
+## User does
+
+- Merge the PR on GitHub (the agent does not merge unless explicitly asked)
+
+## Public repo hygiene
+
+This repository is public. Avoid personal or private-looking wording in code, comments, docs, commits, and PRs (for example owner-specific labels, private nicknames, or “for my settings” style notes). Prefer neutral, project-facing language.
+
+## Do not
+
+- Force-push to `main`/`master`
+- Skip hooks or update git config
+- Commit unless the user asked to commit / ship / open a PR
