@@ -304,10 +304,12 @@
     document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
     setViewDate(day.date);
 
-    var statusRadio = document.querySelector(
-      'input[name="day-status"][value="' + day.status + '"]'
+    Array.prototype.forEach.call(
+      document.querySelectorAll('input[name="day-status"]'),
+      function (radio) {
+        radio.checked = radio.value === day.status;
+      }
     );
-    if (statusRadio) statusRadio.checked = true;
     if (els.orgDeadline) els.orgDeadline.value = deadline;
 
     renderFormMode();
@@ -322,6 +324,10 @@
 
     if (day.status === 'お休み') {
       setMessage(els.formMessage, 'この日はお休みです', true);
+    } else if (day.status === '未設定') {
+      if (!keepActionMsg) {
+        setMessage(els.formMessage, '開催はまだ未設定です。要否の送信はできます');
+      }
     } else if (pastDeadline) {
       if (!keepActionMsg) {
         setMessage(
@@ -330,7 +336,9 @@
         );
       }
     } else if (!keepActionMsg &&
-               (msg.indexOf('お休み') !== -1 || msg.indexOf('締切') !== -1)) {
+               (msg.indexOf('お休み') !== -1 ||
+                msg.indexOf('締切') !== -1 ||
+                msg.indexOf('未設定') !== -1)) {
       setMessage(els.formMessage, '');
     }
   }
@@ -516,7 +524,7 @@
     if (!isConfigured()) {
       state.history = [{
         date: currentDate(),
-        status: (state.day && state.day.status) || '営業中',
+        status: (state.day && state.day.status) || '未設定',
         updatedAt: (state.day && state.day.updatedAt) || '',
         counts: { '必要': 1, '不要': 1, total: 2 }
       }];
@@ -911,7 +919,11 @@
     }
     const date = els.orgDate.value || currentDate();
     const statusInput = document.querySelector('input[name="day-status"]:checked');
-    const status = statusInput ? statusInput.value : '営業中';
+    if (!statusInput) {
+      setMessage(els.orgMessage, '営業中かお休みを選んでください', true);
+      return;
+    }
+    const status = statusInput.value;
     const deadline = normalizeDeadline(els.orgDeadline && els.orgDeadline.value);
     setMessage(els.orgMessage, '反映中…');
     try {
@@ -981,9 +993,9 @@
         title: 'お昼のドリップ',
         subtitle: '設定前のプレビュー表示です。config.js を埋めると本番データに切り替わります。',
         date: d,
-        status: '営業中',
+        status: '未設定',
         deadline: DEFAULT_DEADLINE,
-        updatedAt: new Date().toISOString()
+        updatedAt: ''
       },
       entries: [
         { id: '1', date: d, createdAt: d + 'T03:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに', late: false },
