@@ -1,5 +1,5 @@
 ---
-description: Local agent handles commit/push/PR; user merges on GitHub
+description: Local agent handles commit/push/PR; Japanese + versioned comments
 alwaysApply: true
 ---
 
@@ -13,9 +13,35 @@ When the user asks to commit, push, open a PR, or says work is ready to ship:
 
 1. Create a feature branch if not already on one (do not commit directly on `main` unless asked)
 2. `git add` relevant files (never secrets: `.env`, credentials, private keys)
-3. `git commit` with a concise message (why over what); follow version prefix style when applicable (`v1.2.1 …`)
+3. `git commit` with a concise Japanese message (why over what)
 4. `git push -u origin HEAD` when needed
-5. `gh pr create` against `main` and return the PR URL
+5. `gh pr create` against `main` (Japanese title/body) and return the PR URL
+
+## Language and version prefix
+
+Use **Japanese** for commit messages, PR titles, PR bodies, review comments, and other GitHub comments the agent writes.
+
+When the change includes a version bump (`version.js` / `APP_VERSION`):
+
+- Put the version **first**: `v1.4.0 …`
+- Apply the same prefix to the commit subject, PR title, and the first line of the PR body
+
+Examples:
+
+```text
+v1.4.0 日ごとの締め切り時刻と遅れ表示を追加
+```
+
+```text
+v1.4.0
+
+- 管理者が締め切り時刻を設定できる（既定 12:50）
+- 締切後も記入可。一覧に「遅れ」を表示
+```
+
+Docs-only / no version bump: Japanese is still required; version prefix is optional.
+
+Note: GitHub の `pages-build-deployment` はシステムワークフローのため文言は変更不可。Actions 上で読める文言は、主にマージされたコミット／PR タイトル側で整える。
 
 ## User does
 
@@ -23,7 +49,7 @@ When the user asks to commit, push, open a PR, or says work is ready to ship:
 
 ## Public repo hygiene
 
-This repository is public. Avoid personal or private-looking wording in code, comments, docs, commits, and PRs (for example owner-specific labels, private nicknames, or “for my settings” style notes). Prefer neutral, project-facing language.
+This repository is public. Avoid personal or private-looking wording in code, comments, docs, commits, and PRs. Prefer neutral, project-facing language.
 
 ## Do not
 
