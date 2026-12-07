@@ -5,19 +5,21 @@
  *
  * Spreadsheet tabs:
  *   Config: key | value
- *   Days: date | status   (営業中 / お休み)
+ *   Days: date | status | updatedAt   (営業中 / お休み)
  *   Entries: id | date | createdAt | name | need | note | active | editToken
  *
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  */
 
-var APP_VERSION = '1.2.1'; // version.js と揃える
+var APP_VERSION = '1.3.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
 var NEEDS = ['必要', '不要'];
 var DAY_STATUSES = ['営業中', 'お休み'];
 var TZ = 'Asia/Tokyo';
+var HISTORY_DEFAULT_DAYS = 60;
+var HISTORY_MAX_DAYS = 180;
 
 function doGet(e) {
   return handle_(e, 'GET');
@@ -60,6 +62,10 @@ function handle_(e, method) {
     if (action === 'changePin') {
       requirePin_(params);
       return json_(changePin_(params));
+    }
+    if (action === 'history') {
+      requirePin_(params);
+      return json_(historyPayload_(params));
     }
     return json_({ ok: false, error: 'unknown_action' });
   } catch (err) {
@@ -115,19 +121,24 @@ function ensureSheets_() {
     config.getRange(1, 1, 1, 2).setValues([['key', 'value']]);
     config.getRange(2, 1, 3, 2).setValues([
       ['title', 'お昼のドリップ'],
-      ['subtitle', 'その日の要否を書いて共有'],
+      ['subtitle', '本日の要否を書いて共有'],
       ['organizerPin', '1234']
     ]);
   } else {
     var map = configMap_();
     if (!map.title) setConfig_('title', 'お昼のドリップ');
-    if (!map.subtitle) setConfig_('subtitle', 'その日の要否を書いて共有');
+    if (!map.subtitle || map.subtitle === 'その日の要否を書いて共有') {
+      setConfig_('subtitle', '本日の要否を書いて共有');
+    }
     if (!map.organizerPin) setConfig_('organizerPin', '1234');
   }
 
-  if (!ss.getSheetByName(SHEET_DAYS)) {
-    var days = ss.insertSheet(SHEET_DAYS);
-    days.getRange(1, 1, 1, 2).setValues([['date', 'status']]);
+  var daysSheet = ss.getSheetByName(SHEET_DAYS);
+  if (!daysSheet) {
+    daysSheet = ss.insertSheet(SHEET_DAYS);
+    daysSheet.getRange(1, 1, 1, 3).setValues([['date', 'status', 'updatedAt']]);
+  } else {
+    ensureDaysHeaders_(daysSheet);
   }
 
   var entries = ss.getSheetByName(SHEET_ENTRIES);
@@ -177,36 +188,61 @@ function setConfig_(key, value) {
   sheet.appendRow([key, value]);
 }
 
-function getDayStatus_(date) {
+function ensureDaysHeaders_(sheet) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var hasUpdated = false;
+  for (var h = 0; h < headers.length; h++) {
+    if (String(headers[h]) === 'updatedAt') hasUpdated = true;
+  }
+  if (!hasUpdated) {
+    sheet.getRange(1, 3).setValue('updatedAt');
+  }
+}
+
+function dayRowDate_(cell) {
+  return cell instanceof Date
+    ? Utilities.formatDate(cell, TZ, 'yyyy-MM-dd')
+    : String(cell || '').trim();
+}
+
+function dayUpdatedAt_(cell) {
+  if (cell instanceof Date) return cell.toISOString();
+  var raw = String(cell || '').trim();
+  return raw || '';
+}
+
+function getDayRecord_(date) {
   var sheet = ss_().getSheetByName(SHEET_DAYS);
   var values = sheet.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
-    var cell = values[i][0];
-    var d = cell instanceof Date
-      ? Utilities.formatDate(cell, TZ, 'yyyy-MM-dd')
-      : String(cell || '').trim();
-    if (d === date) {
-      var status = String(values[i][1] || '').trim();
-      if (DAY_STATUSES.indexOf(status) !== -1) return status;
-    }
+    if (dayRowDate_(values[i][0]) !== date) continue;
+    var status = String(values[i][1] || '').trim();
+    if (DAY_STATUSES.indexOf(status) === -1) status = '営業中';
+    return {
+      date: date,
+      status: status,
+      updatedAt: dayUpdatedAt_(values[i][2])
+    };
   }
-  return '営業中';
+  return { date: date, status: '営業中', updatedAt: '' };
+}
+
+function getDayStatus_(date) {
+  return getDayRecord_(date).status;
 }
 
 function upsertDay_(date, status) {
   var sheet = ss_().getSheetByName(SHEET_DAYS);
   var values = sheet.getDataRange().getValues();
+  var nowIso = new Date().toISOString();
   for (var i = 1; i < values.length; i++) {
-    var cell = values[i][0];
-    var d = cell instanceof Date
-      ? Utilities.formatDate(cell, TZ, 'yyyy-MM-dd')
-      : String(cell || '').trim();
-    if (d === date) {
-      sheet.getRange(i + 1, 2).setValue(status);
+    if (dayRowDate_(values[i][0]) === date) {
+      sheet.getRange(i + 1, 2, i + 1, 3).setValues([[status, nowIso]]);
       return;
     }
   }
-  sheet.appendRow([date, status]);
+  sheet.appendRow([date, status, nowIso]);
 }
 
 function listEntriesForDate_(date) {
@@ -244,18 +280,93 @@ function listPayload_(dateParam) {
   var date = normalizeDate_(dateParam);
   var cfg = configMap_();
   var entries = listEntriesForDate_(date);
-  var dayStatus = getDayStatus_(date);
+  var day = getDayRecord_(date);
   return {
     ok: true,
     version: APP_VERSION,
     day: {
       date: date,
-      status: dayStatus,
+      status: day.status,
+      updatedAt: day.updatedAt || '',
       title: cfg.title || 'お昼のドリップ',
       subtitle: cfg.subtitle || ''
     },
     entries: entries,
     counts: countByNeed_(entries)
+  };
+}
+
+function shiftDate_(isoDate, deltaDays) {
+  var parts = String(isoDate).split('-').map(Number);
+  var d = new Date(parts[0], parts[1] - 1, parts[2]);
+  d.setDate(d.getDate() + deltaDays);
+  return Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+}
+
+function countEntriesByDate_(fromDate, toDate) {
+  var sheet = ss_().getSheetByName(SHEET_ENTRIES);
+  var values = sheet.getDataRange().getValues();
+  var map = {};
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    if (String(row[6]) === '0' || String(row[6]).toLowerCase() === 'false') continue;
+    var rowDate = row[1] instanceof Date
+      ? Utilities.formatDate(row[1], TZ, 'yyyy-MM-dd')
+      : String(row[1] || '').trim();
+    if (!rowDate || rowDate < fromDate || rowDate > toDate) continue;
+    if (!map[rowDate]) map[rowDate] = { '必要': 0, '不要': 0, total: 0 };
+    var need = String(row[4] || '');
+    if (map[rowDate][need] != null) map[rowDate][need]++;
+    map[rowDate].total++;
+  }
+  return map;
+}
+
+function historyPayload_(params) {
+  var days = parseInt(params.days, 10);
+  if (isNaN(days) || days < 1) days = HISTORY_DEFAULT_DAYS;
+  if (days > HISTORY_MAX_DAYS) days = HISTORY_MAX_DAYS;
+
+  var end = todayJst_();
+  var start = shiftDate_(end, -(days - 1));
+  var countsMap = countEntriesByDate_(start, end);
+  var sheet = ss_().getSheetByName(SHEET_DAYS);
+  var values = sheet.getDataRange().getValues();
+  var byDate = {};
+
+  for (var i = 1; i < values.length; i++) {
+    var d = dayRowDate_(values[i][0]);
+    if (!d || d < start || d > end) continue;
+    var status = String(values[i][1] || '').trim();
+    if (DAY_STATUSES.indexOf(status) === -1) status = '営業中';
+    byDate[d] = {
+      date: d,
+      status: status,
+      updatedAt: dayUpdatedAt_(values[i][2]),
+      counts: countsMap[d] || { '必要': 0, '不要': 0, total: 0 }
+    };
+  }
+
+  var list = [];
+  for (var offset = 0; offset < days; offset++) {
+    var date = shiftDate_(end, -offset);
+    if (byDate[date]) {
+      list.push(byDate[date]);
+    } else if (countsMap[date]) {
+      list.push({
+        date: date,
+        status: '営業中',
+        updatedAt: '',
+        counts: countsMap[date]
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    version: APP_VERSION,
+    range: { from: start, to: end, days: days },
+    days: list
   };
 }
 

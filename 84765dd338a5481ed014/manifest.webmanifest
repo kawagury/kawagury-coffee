@@ -1,7 +1,7 @@
 {
   "name": "お昼のドリップ",
   "short_name": "昼ドリップ",
-  "description": "その日のドリップ要否を共有する簡易アプリ",
+  "description": "本日のドリップ要否を共有する簡易アプリ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

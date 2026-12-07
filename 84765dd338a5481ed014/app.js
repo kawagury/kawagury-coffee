@@ -2,11 +2,13 @@
   const config = window.APP_CONFIG || {};
   const apiUrl = (config.API_URL || '').trim();
   const STORAGE_PREFIX = 'kawagury-drip:';
+  const HISTORY_DAYS = 60;
 
   const els = {
     title: document.getElementById('day-title'),
     date: document.getElementById('day-date'),
     status: document.getElementById('day-status'),
+    updated: document.getElementById('day-updated'),
     subtitle: document.getElementById('day-subtitle'),
     formPanel: document.getElementById('form-panel'),
     formHeading: document.getElementById('form-heading'),
@@ -17,22 +19,34 @@
     submit: document.getElementById('submit-btn'),
     cancel: document.getElementById('cancel-btn'),
     formMessage: document.getElementById('form-message'),
+    listHeading: document.getElementById('list-heading'),
     list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
     counts: document.getElementById('counts'),
+    organizer: document.getElementById('organizer'),
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
     orgSetDay: document.getElementById('org-set-day'),
     orgNewPin: document.getElementById('org-new-pin'),
     orgNewPinConfirm: document.getElementById('org-new-pin-confirm'),
     orgChangePin: document.getElementById('org-change-pin'),
+    orgHistory: document.getElementById('org-history'),
+    orgHistoryEmpty: document.getElementById('org-history-empty'),
     orgActions: document.getElementById('org-actions'),
     orgMessage: document.getElementById('org-message'),
     version: document.getElementById('app-version')
   };
 
-  let state = { day: null, entries: [], mine: null, apiVersion: null };
+  let state = {
+    day: null,
+    entries: [],
+    mine: null,
+    apiVersion: null,
+    history: [],
+    historyLoadedForPin: ''
+  };
   const appVersion = String(window.APP_VERSION || '0.0.0');
+  let historyTimer = null;
 
   function renderVersion() {
     if (!els.version) return;
@@ -102,6 +116,29 @@
       month: 'long',
       day: 'numeric',
       weekday: 'short'
+    }).format(d);
+  }
+
+  function formatDateShort(iso) {
+    const parts = iso.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return new Intl.DateTimeFormat('ja-JP', {
+      month: 'numeric',
+      day: 'numeric',
+      weekday: 'short'
+    }).format(d);
+  }
+
+  function formatUpdatedAt(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('ja-JP', {
+      timeZone: 'Asia/Tokyo',
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     }).format(d);
   }
 
@@ -187,12 +224,26 @@
 
   function renderDay(day) {
     if (!day) return;
+    const isToday = day.date === todayJst();
     els.title.textContent = day.title || 'お昼のドリップ';
     els.date.textContent = formatDateJa(day.date);
     els.subtitle.textContent = day.subtitle || '';
     els.status.hidden = false;
     els.status.textContent = day.status;
     els.status.className = 'day-status day-status--' + day.status;
+
+    const updatedLabel = formatUpdatedAt(day.updatedAt);
+    if (updatedLabel) {
+      els.updated.hidden = false;
+      els.updated.textContent = '更新 ' + updatedLabel;
+    } else {
+      els.updated.hidden = true;
+      els.updated.textContent = '';
+    }
+
+    if (els.listHeading) {
+      els.listHeading.textContent = isToday ? '本日の一覧' : formatDateShort(day.date) + 'の一覧';
+    }
 
     document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
     setViewDate(day.date);
@@ -203,6 +254,7 @@
     if (statusRadio) statusRadio.checked = true;
 
     renderFormMode();
+    renderHistory();
 
     if (day.status === 'お休み') {
       setMessage(els.formMessage, 'この日はお休みです', true);
@@ -312,6 +364,119 @@
     });
   }
 
+  function clearHistoryUi() {
+    state.history = [];
+    state.historyLoadedForPin = '';
+    els.orgHistory.hidden = true;
+    els.orgHistory.innerHTML = '';
+    els.orgHistoryEmpty.hidden = true;
+  }
+
+  function renderHistory() {
+    const pin = els.orgPin.value.trim();
+    if (!pin) {
+      clearHistoryUi();
+      return;
+    }
+
+    const items = state.history || [];
+    els.orgHistory.innerHTML = '';
+    els.orgHistoryEmpty.hidden = items.length > 0;
+    els.orgHistory.hidden = items.length === 0;
+    const current = state.day && state.day.date;
+
+    items.forEach(function (day) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item' + (day.date === current ? ' is-current' : '');
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'history-item__date';
+      dateEl.textContent = formatDateShort(day.date) +
+        (day.date === todayJst() ? '（本日）' : '');
+
+      const statusEl = document.createElement('span');
+      statusEl.className = 'history-item__status history-item__status--' + day.status;
+      statusEl.textContent = day.status;
+
+      const meta = document.createElement('span');
+      meta.className = 'history-item__meta';
+      const counts = day.counts || {};
+      const updatedLabel = formatUpdatedAt(day.updatedAt);
+      meta.textContent =
+        '必要 ' + (counts['必要'] || 0) +
+        ' / 不要 ' + (counts['不要'] || 0) +
+        (updatedLabel ? ' · 更新 ' + updatedLabel : '');
+
+      btn.appendChild(dateEl);
+      btn.appendChild(statusEl);
+      btn.appendChild(meta);
+      btn.addEventListener('click', function () {
+        loadHistoryDate(day.date);
+      });
+      li.appendChild(btn);
+      els.orgHistory.appendChild(li);
+    });
+  }
+
+  async function loadHistory(force) {
+    const pin = els.orgPin.value.trim();
+    if (!pin) {
+      clearHistoryUi();
+      return;
+    }
+    if (!force && state.historyLoadedForPin === pin && state.history.length) {
+      renderHistory();
+      return;
+    }
+    if (!isConfigured()) {
+      state.history = [{
+        date: currentDate(),
+        status: (state.day && state.day.status) || '営業中',
+        updatedAt: (state.day && state.day.updatedAt) || '',
+        counts: { '必要': 1, '不要': 1, total: 2 }
+      }];
+      state.historyLoadedForPin = pin;
+      renderHistory();
+      return;
+    }
+
+    try {
+      const data = await api('history', { pin: pin, days: HISTORY_DAYS });
+      if (!data || !data.ok) throw new Error((data && data.error) || 'history_failed');
+      state.history = data.days || [];
+      state.historyLoadedForPin = pin;
+      renderHistory();
+    } catch (err) {
+      clearHistoryUi();
+      setMessage(els.orgMessage, humanError(err), true);
+    }
+  }
+
+  function scheduleHistoryLoad() {
+    if (historyTimer) window.clearTimeout(historyTimer);
+    historyTimer = window.setTimeout(function () {
+      loadHistory(true);
+    }, 350);
+  }
+
+  async function loadHistoryDate(date) {
+    setViewDate(date);
+    setMessage(els.orgMessage, '読み込み中…');
+    try {
+      if (!isConfigured()) {
+        showDemo(date);
+        setMessage(els.orgMessage, '');
+        return;
+      }
+      await refresh(date);
+      setMessage(els.orgMessage, '');
+    } catch (err) {
+      setMessage(els.orgMessage, humanError(err), true);
+    }
+  }
+
   function applyPayload(data) {
     if (!data || !data.ok) {
       throw new Error((data && data.error) || 'unknown_error');
@@ -358,6 +523,7 @@
       });
       applyPayload(data);
       setMessage(els.orgMessage, '更新しました');
+      loadHistory(true);
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }
@@ -374,6 +540,7 @@
       });
       applyPayload(data);
       setMessage(els.orgMessage, '削除しました');
+      loadHistory(true);
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }
@@ -476,6 +643,11 @@
   els.orgPin.addEventListener('input', function () {
     renderOrganizerActions(state.entries);
     setMessage(els.orgMessage, '');
+    if (!els.orgPin.value.trim()) {
+      clearHistoryUi();
+      return;
+    }
+    scheduleHistoryLoad();
   });
 
   els.orgDate.addEventListener('change', function () {
@@ -508,6 +680,7 @@
       const data = await api('setDay', { date: date, status: status, pin: pin });
       applyPayload(data);
       setMessage(els.orgMessage, formatDateJa(date) + ' を「' + status + '」にしました');
+      loadHistory(true);
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }
@@ -546,6 +719,7 @@
       els.orgNewPinConfirm.value = '';
       renderOrganizerActions(state.entries);
       setMessage(els.orgMessage, 'PIN を変更しました。新しい PIN で続行できます');
+      loadHistory(true);
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }
@@ -561,7 +735,8 @@
         title: 'お昼のドリップ',
         subtitle: '設定前のプレビュー表示です。config.js を埋めると本番データに切り替わります。',
         date: d,
-        status: '営業中'
+        status: '営業中',
+        updatedAt: new Date().toISOString()
       },
       entries: [
         { id: '1', date: d, createdAt: '2026-01-01T00:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに' },
