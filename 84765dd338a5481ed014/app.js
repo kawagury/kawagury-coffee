@@ -570,12 +570,20 @@
     if (!els.pullIndicator || !els.shell) return;
 
     const THRESHOLD = 72;
+    const ACTIVATE = 10;
     let startY = 0;
+    let startX = 0;
+    let tracking = false;
     let pulling = false;
     let armed = false;
     let currentPull = 0;
 
+    function pageScrollTop() {
+      return window.scrollY || document.documentElement.scrollTop || 0;
+    }
+
     function resetPull() {
+      tracking = false;
       pulling = false;
       armed = false;
       currentPull = 0;
@@ -583,10 +591,12 @@
       els.shell.style.transform = '';
       els.pullIndicator.hidden = true;
       els.pullIndicator.classList.remove('is-visible', 'is-armed');
+      els.pullIndicator.style.opacity = '';
       els.pullLabel.textContent = 'ひっぱって更新';
     }
 
     function setPull(distance) {
+      pulling = true;
       currentPull = Math.min(distance, 120);
       const progress = Math.min(currentPull / THRESHOLD, 1);
       els.shell.classList.add('is-pulling');
@@ -599,48 +609,66 @@
       els.pullIndicator.style.opacity = String(0.35 + progress * 0.65);
     }
 
-    function isFormTarget(target) {
+    // 入力中だけ除外。パネル・一覧・ラベル上からも引けるようにする。
+    function shouldIgnoreStart(target) {
       if (!target || !target.closest) return false;
-      return Boolean(target.closest('input, textarea, select, button, label, details'));
+      if (target.closest('input, textarea, select')) return true;
+      const nested = target.closest('.history-list');
+      if (nested && nested.scrollTop > 0) return true;
+      return false;
     }
 
     document.addEventListener('touchstart', function (event) {
       if (refreshPromise || event.touches.length !== 1) return;
-      if (window.scrollY > 0) return;
-      if (isFormTarget(event.target)) return;
+      if (pageScrollTop() > 0) return;
+      if (shouldIgnoreStart(event.target)) return;
+      startX = event.touches[0].clientX;
       startY = event.touches[0].clientY;
-      pulling = true;
+      tracking = true;
+      pulling = false;
       armed = false;
       currentPull = 0;
-    }, { passive: true });
+    }, { passive: true, capture: true });
 
     document.addEventListener('touchmove', function (event) {
-      if (!pulling || refreshPromise) return;
-      if (window.scrollY > 0) {
+      if (!tracking || refreshPromise) return;
+      if (pageScrollTop() > 0) {
         resetPull();
         return;
       }
-      const delta = event.touches[0].clientY - startY;
-      if (delta <= 0) {
+      const touch = event.touches[0];
+      const deltaX = touch.clientX - startX;
+      const deltaY = touch.clientY - startY;
+      if (!pulling) {
+        if (Math.abs(deltaY) < ACTIVATE) return;
+        // 横スワイプ優先時は開始しない
+        if (Math.abs(deltaX) > Math.abs(deltaY)) {
+          resetPull();
+          return;
+        }
+        if (deltaY < 0) {
+          resetPull();
+          return;
+        }
+      }
+      if (deltaY <= 0) {
         resetPull();
-        pulling = true;
-        startY = event.touches[0].clientY;
         return;
       }
-      if (delta > 8 && event.cancelable) event.preventDefault();
-      setPull(delta);
-    }, { passive: false });
+      if (event.cancelable) event.preventDefault();
+      setPull(deltaY);
+    }, { passive: false, capture: true });
 
     document.addEventListener('touchend', function () {
-      if (!pulling) return;
+      if (!tracking && !pulling) return;
       const shouldRefresh = armed;
       resetPull();
       if (shouldRefresh) softRefresh({ announce: true });
-    }, { passive: true });
+    }, { passive: true, capture: true });
 
     document.addEventListener('touchcancel', function () {
       resetPull();
-    }, { passive: true });
+    }, { passive: true, capture: true });
   }
 
   async function updateNeed(id, need) {
