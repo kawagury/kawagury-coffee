@@ -20,11 +20,17 @@
 </head>
 <body>
   <div class="atmosphere" aria-hidden="true"></div>
+  <div id="pull-indicator" class="pull-indicator" hidden aria-hidden="true">
+    <span id="pull-label">ひっぱって更新</span>
+  </div>
 
   <main class="shell">
     <header class="brand">
       <p class="brand__mark" id="day-title">お昼のドリップ</p>
-      <p id="day-date" class="day-date">読み込み中…</p>
+      <div class="day-date-row">
+        <p id="day-date" class="day-date">読み込み中…</p>
+        <button type="button" id="refresh-btn" class="refresh-btn" aria-label="最新の状態に更新">更新</button>
+      </div>
       <div class="day-meta">
         <p id="day-status" class="day-status" hidden></p>
         <p id="day-updated" class="day-updated" hidden></p>
