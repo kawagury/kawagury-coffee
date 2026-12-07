@@ -88,7 +88,9 @@
           <div class="day-admin">
             <label>
               日付
-              <input id="org-date" type="date" />
+              <span class="field-shell">
+                <input id="org-date" type="date" />
+              </span>
             </label>
             <fieldset>
               <legend>開催</legend>
@@ -99,7 +101,9 @@
             </fieldset>
             <label>
               締め切り時刻
-              <input id="org-deadline" type="time" value="12:50" step="60" />
+              <span class="field-shell">
+                <input id="org-deadline" type="time" value="12:50" step="60" />
+              </span>
             </label>
             <p class="hint">締切後も書けますが、一覧に「遅れ」と出ます。未設定時の既定は 12:50 です。</p>
             <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>

@@ -24,6 +24,10 @@ html {
   color-scheme: dark;
 }
 
+html {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -32,6 +36,7 @@ body {
   background: var(--bg0);
   line-height: 1.6;
   overscroll-behavior-y: contain;
+  overflow-x: clip;
 }
 
 .atmosphere {
@@ -55,10 +60,13 @@ body {
 
 .shell {
   width: min(640px, calc(100% - 2rem));
+  max-width: 100%;
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
   display: grid;
   gap: 1.25rem;
+  min-width: 0;
+  overflow-x: clip;
   animation: rise 0.7s ease both;
 }
 
@@ -293,10 +301,42 @@ input[type="date"] {
   color-scheme: dark;
 }
 
-/* iOS の date/time は固有の最小幅があり、狭い親だとはみ出しやすい */
-input[type="time"],
-input[type="date"] {
+/* date/time は固有最小幅が大きく、枠やアイコンが親からはみ出しやすい */
+.field-shell {
   display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(16, 11, 8, 0.55);
+}
+
+.field-shell input[type="date"],
+.field-shell input[type="time"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.field-shell input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.field-shell input[type="date"]::-webkit-calendar-picker-indicator,
+.field-shell input[type="time"]::-webkit-calendar-picker-indicator {
+  margin-inline: 0;
+  opacity: 0.75;
 }
 
 input:focus-visible {
@@ -674,6 +714,13 @@ details summary::-webkit-details-marker {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(28, 20, 16, 0.55);
+  overflow-x: clip;
+}
+
+.org-panel > *,
+.day-admin > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 480px) {
