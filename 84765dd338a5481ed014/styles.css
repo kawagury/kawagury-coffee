@@ -266,6 +266,7 @@ details {
 label {
   display: grid;
   gap: 0.35rem;
+  min-width: 0;
   font-size: 0.88rem;
   color: var(--muted);
 }
@@ -279,7 +280,10 @@ input[type="text"],
 input[type="password"],
 input[type="time"],
 input[type="date"] {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -287,6 +291,12 @@ input[type="date"] {
   color: var(--ink);
   font: inherit;
   color-scheme: dark;
+}
+
+/* iOS の date/time は固有の最小幅があり、狭い親だとはみ出しやすい */
+input[type="time"],
+input[type="date"] {
+  display: block;
 }
 
 input:focus-visible {
@@ -473,6 +483,7 @@ button:disabled {
 .history-admin {
   display: grid;
   gap: 0.85rem;
+  min-width: 0;
   padding-top: 0.25rem;
 }
 
@@ -612,24 +623,24 @@ details summary::-webkit-details-marker {
 }
 
 .site-footer {
+  position: relative;
   margin-top: 0.5rem;
-  padding: 0.25rem 0.15rem 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
+  padding: 0.25rem 0 0;
 }
 
 .site-footer > #app-version {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.15rem;
   margin: 0;
   color: rgba(196, 180, 164, 0.55);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
-  flex: 0 0 auto;
 }
 
 .org-quiet {
-  flex: 1 1 auto;
+  display: grid;
+  width: 100%;
   min-width: 0;
   gap: 0.65rem;
 }
@@ -654,8 +665,12 @@ details summary::-webkit-details-marker {
 .org-panel {
   display: grid;
   gap: 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-top: 0.35rem;
-  padding: 1rem;
+  padding: 1.15rem 1.2rem 1.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(28, 20, 16, 0.55);
@@ -667,7 +682,8 @@ details summary::-webkit-details-marker {
     padding-top: 1.75rem;
   }
 
-  .panel {
+  .panel,
+  .org-panel {
     padding: 1rem;
   }
 }
