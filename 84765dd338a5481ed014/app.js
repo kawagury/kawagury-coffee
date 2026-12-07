@@ -3,11 +3,13 @@
   const apiUrl = (config.API_URL || '').trim();
   const STORAGE_PREFIX = 'kawagury-drip:';
   const HISTORY_DAYS = 60;
+  const DEFAULT_DEADLINE = '12:50';
 
   const els = {
     title: document.getElementById('day-title'),
     date: document.getElementById('day-date'),
     status: document.getElementById('day-status'),
+    deadline: document.getElementById('day-deadline'),
     updated: document.getElementById('day-updated'),
     subtitle: document.getElementById('day-subtitle'),
     refreshBtn: document.getElementById('refresh-btn'),
@@ -30,6 +32,7 @@
     organizer: document.getElementById('organizer'),
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
+    orgDeadline: document.getElementById('org-deadline'),
     orgSetDay: document.getElementById('org-set-day'),
     orgNewPin: document.getElementById('org-new-pin'),
     orgNewPinConfirm: document.getElementById('org-new-pin-confirm'),
@@ -148,6 +151,45 @@
     }).format(d);
   }
 
+  function normalizeDeadline(value) {
+    const raw = String(value || '').trim();
+    const m = raw.match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return DEFAULT_DEADLINE;
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return DEFAULT_DEADLINE;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  }
+
+  function nowJstParts() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date());
+    const map = {};
+    parts.forEach(function (p) {
+      if (p.type !== 'literal') map[p.type] = p.value;
+    });
+    return {
+      date: map.year + '-' + map.month + '-' + map.day,
+      time: map.hour + ':' + map.minute
+    };
+  }
+
+  function isPastDeadline(day) {
+    if (!day || !day.date) return false;
+    const deadline = normalizeDeadline(day.deadline);
+    const now = nowJstParts();
+    if (now.date > day.date) return true;
+    if (now.date < day.date) return false;
+    return now.time >= deadline;
+  }
+
   function setMessage(el, text, isError) {
     el.textContent = text || '';
     el.classList.toggle('is-error', Boolean(isError));
@@ -231,12 +273,20 @@
   function renderDay(day) {
     if (!day) return;
     const isToday = day.date === todayJst();
+    const deadline = normalizeDeadline(day.deadline);
+    const pastDeadline = isPastDeadline(day);
     els.title.textContent = day.title || 'お昼のドリップ';
     els.date.textContent = formatDateJa(day.date);
     els.subtitle.textContent = day.subtitle || '';
     els.status.hidden = false;
     els.status.textContent = day.status;
     els.status.className = 'day-status day-status--' + day.status;
+
+    if (els.deadline) {
+      els.deadline.hidden = false;
+      els.deadline.textContent = '締切 ' + deadline + (pastDeadline ? '（以降）' : '');
+      els.deadline.classList.toggle('is-past', pastDeadline);
+    }
 
     const updatedLabel = formatUpdatedAt(day.updatedAt);
     if (updatedLabel) {
@@ -258,14 +308,29 @@
       'input[name="day-status"][value="' + day.status + '"]'
     );
     if (statusRadio) statusRadio.checked = true;
+    if (els.orgDeadline) els.orgDeadline.value = deadline;
 
     renderFormMode();
     renderHistory();
 
+    const msg = els.formMessage.textContent || '';
+    const keepActionMsg =
+      msg.indexOf('登録') !== -1 ||
+      msg.indexOf('変更') !== -1 ||
+      msg.indexOf('取消') !== -1 ||
+      msg.indexOf('最新') !== -1;
+
     if (day.status === 'お休み') {
       setMessage(els.formMessage, 'この日はお休みです', true);
-    } else if (els.formMessage.classList.contains('is-error') &&
-               els.formMessage.textContent.indexOf('お休み') !== -1) {
+    } else if (pastDeadline) {
+      if (!keepActionMsg) {
+        setMessage(
+          els.formMessage,
+          '締切（' + deadline + '）を過ぎています。送信はできますが「遅れ」と表示されます'
+        );
+      }
+    } else if (!keepActionMsg &&
+               (msg.indexOf('お休み') !== -1 || msg.indexOf('締切') !== -1)) {
       setMessage(els.formMessage, '');
     }
   }
@@ -296,17 +361,29 @@
         const li = document.createElement('li');
         li.style.animationDelay = Math.min(index * 0.04, 0.4) + 's';
         if (mineId && p.id === mineId) li.classList.add('is-mine');
+        if (p.late) li.classList.add('is-late');
 
         const name = document.createElement('span');
         name.className = 'person__name';
         name.textContent = p.name + (mineId && p.id === mineId ? '（自分）' : '');
 
+        const badges = document.createElement('span');
+        badges.className = 'person__badges';
+
         const badge = document.createElement('span');
         badge.className = 'badge badge--' + p.need;
         badge.textContent = p.need;
+        badges.appendChild(badge);
+
+        if (p.late) {
+          const late = document.createElement('span');
+          late.className = 'badge badge--late';
+          late.textContent = '遅れ';
+          badges.appendChild(late);
+        }
 
         li.appendChild(name);
-        li.appendChild(badge);
+        li.appendChild(badges);
 
         if (p.note) {
           const note = document.createElement('span');
@@ -718,6 +795,7 @@
     }
     if (msg.indexOf('name_required') !== -1) return '名前を入力してください';
     if (msg.indexOf('day_closed') !== -1) return 'この日はお休みです';
+    if (msg.indexOf('bad_deadline') !== -1) return '締め切り時刻の形式が正しくありません';
     if (msg.indexOf('Failed to fetch') !== -1) {
       return '通信に失敗しました。API_URL とデプロイ設定を確認してください';
     }
@@ -834,11 +912,20 @@
     const date = els.orgDate.value || currentDate();
     const statusInput = document.querySelector('input[name="day-status"]:checked');
     const status = statusInput ? statusInput.value : '営業中';
+    const deadline = normalizeDeadline(els.orgDeadline && els.orgDeadline.value);
     setMessage(els.orgMessage, '反映中…');
     try {
-      const data = await api('setDay', { date: date, status: status, pin: pin });
+      const data = await api('setDay', {
+        date: date,
+        status: status,
+        deadline: deadline,
+        pin: pin
+      });
       applyPayload(data);
-      setMessage(els.orgMessage, formatDateJa(date) + ' を「' + status + '」にしました');
+      setMessage(
+        els.orgMessage,
+        formatDateJa(date) + ' を「' + status + '」（締切 ' + deadline + '）にしました'
+      );
       loadHistory(true);
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
@@ -895,18 +982,20 @@
         subtitle: '設定前のプレビュー表示です。config.js を埋めると本番データに切り替わります。',
         date: d,
         status: '営業中',
+        deadline: DEFAULT_DEADLINE,
         updatedAt: new Date().toISOString()
       },
       entries: [
-        { id: '1', date: d, createdAt: '2026-01-01T00:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに' },
-        { id: '2', date: d, createdAt: '2026-01-01T01:00:00.000Z', name: 'サンプル花子', need: '不要', note: '' }
+        { id: '1', date: d, createdAt: d + 'T03:00:00.000Z', name: 'サンプル太郎', need: '必要', note: '少し多めに', late: false },
+        { id: '2', date: d, createdAt: d + 'T04:10:00.000Z', name: 'サンプル花子', need: '不要', note: '', late: true }
       ].concat(saved ? [{
         id: saved.id,
         date: d,
-        createdAt: '2026-01-01T02:00:00.000Z',
+        createdAt: d + 'T04:20:00.000Z',
         name: saved.name || 'あなた',
         need: saved.need || '必要',
-        note: saved.note || ''
+        note: saved.note || '',
+        late: true
       }] : []),
       counts: { '必要': 1, '不要': 1, total: 2 }
     });

@@ -5,19 +5,21 @@
  *
  * Spreadsheet tabs:
  *   Config: key | value
- *   Days: date | status | updatedAt   (営業中 / お休み)
+ *   Days: date | status | updatedAt | deadline   (営業中 / お休み, deadline は HH:mm)
  *   Entries: id | date | createdAt | name | need | note | active | editToken
  *
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
+ * 締切以降の記入も受け付けるが、一覧では late として返す。
  */
 
-var APP_VERSION = '1.3.0'; // version.js と揃える
+var APP_VERSION = '1.4.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
 var NEEDS = ['必要', '不要'];
 var DAY_STATUSES = ['営業中', 'お休み'];
 var TZ = 'Asia/Tokyo';
+var DEFAULT_DEADLINE = '12:50';
 var HISTORY_DEFAULT_DAYS = 60;
 var HISTORY_MAX_DAYS = 180;
 
@@ -136,7 +138,7 @@ function ensureSheets_() {
   var daysSheet = ss.getSheetByName(SHEET_DAYS);
   if (!daysSheet) {
     daysSheet = ss.insertSheet(SHEET_DAYS);
-    daysSheet.getRange(1, 1, 1, 3).setValues([['date', 'status', 'updatedAt']]);
+    daysSheet.getRange(1, 1, 1, 4).setValues([['date', 'status', 'updatedAt', 'deadline']]);
   } else {
     ensureDaysHeaders_(daysSheet);
   }
@@ -192,12 +194,14 @@ function ensureDaysHeaders_(sheet) {
   var lastCol = Math.max(sheet.getLastColumn(), 1);
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   var hasUpdated = false;
+  var hasDeadline = false;
   for (var h = 0; h < headers.length; h++) {
-    if (String(headers[h]) === 'updatedAt') hasUpdated = true;
+    var name = String(headers[h]);
+    if (name === 'updatedAt') hasUpdated = true;
+    if (name === 'deadline') hasDeadline = true;
   }
-  if (!hasUpdated) {
-    sheet.getRange(1, 3).setValue('updatedAt');
-  }
+  if (!hasUpdated) sheet.getRange(1, 3).setValue('updatedAt');
+  if (!hasDeadline) sheet.getRange(1, 4).setValue('deadline');
 }
 
 function dayRowDate_(cell) {
@@ -212,6 +216,62 @@ function dayUpdatedAt_(cell) {
   return raw || '';
 }
 
+function pad2_(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+
+function normalizeDeadline_(value, required) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, TZ, 'HH:mm');
+  }
+  var raw = String(value == null ? '' : value).trim();
+  if (!raw) {
+    if (required) throw new Error('bad_deadline');
+    return DEFAULT_DEADLINE;
+  }
+  var m = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) {
+    if (required) throw new Error('bad_deadline');
+    return DEFAULT_DEADLINE;
+  }
+  var hh = parseInt(m[1], 10);
+  var mm = parseInt(m[2], 10);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    if (required) throw new Error('bad_deadline');
+    return DEFAULT_DEADLINE;
+  }
+  return pad2_(hh) + ':' + pad2_(mm);
+}
+
+function deadlineMinutes_(hhmm) {
+  var parts = String(hhmm).split(':');
+  return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+}
+
+function createdAtJstMinutes_(createdAt) {
+  var d = createdAt instanceof Date ? createdAt : new Date(String(createdAt || ''));
+  if (isNaN(d.getTime())) return -1;
+  var hm = Utilities.formatDate(d, TZ, 'HH:mm');
+  return deadlineMinutes_(hm);
+}
+
+function createdAtJstDate_(createdAt) {
+  var d = createdAt instanceof Date ? createdAt : new Date(String(createdAt || ''));
+  if (isNaN(d.getTime())) return '';
+  return Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+}
+
+function isEntryLate_(createdAt, date, deadline) {
+  var createdDate = createdAtJstDate_(createdAt);
+  if (!createdDate) return false;
+  // 対象日より後に作られた行も遅れ扱い
+  if (createdDate > date) return true;
+  if (createdDate < date) return false;
+  var createdMin = createdAtJstMinutes_(createdAt);
+  if (createdMin < 0) return false;
+  return createdMin >= deadlineMinutes_(deadline);
+}
+
 function getDayRecord_(date) {
   var sheet = ss_().getSheetByName(SHEET_DAYS);
   var values = sheet.getDataRange().getValues();
@@ -222,32 +282,40 @@ function getDayRecord_(date) {
     return {
       date: date,
       status: status,
-      updatedAt: dayUpdatedAt_(values[i][2])
+      updatedAt: dayUpdatedAt_(values[i][2]),
+      deadline: normalizeDeadline_(values[i][3], false)
     };
   }
-  return { date: date, status: '営業中', updatedAt: '' };
+  return {
+    date: date,
+    status: '営業中',
+    updatedAt: '',
+    deadline: DEFAULT_DEADLINE
+  };
 }
 
 function getDayStatus_(date) {
   return getDayRecord_(date).status;
 }
 
-function upsertDay_(date, status) {
+function upsertDay_(date, status, deadline) {
   var sheet = ss_().getSheetByName(SHEET_DAYS);
   var values = sheet.getDataRange().getValues();
   var nowIso = new Date().toISOString();
+  var dl = normalizeDeadline_(deadline, true);
   for (var i = 1; i < values.length; i++) {
     if (dayRowDate_(values[i][0]) === date) {
-      sheet.getRange(i + 1, 2, i + 1, 3).setValues([[status, nowIso]]);
+      sheet.getRange(i + 1, 2, i + 1, 4).setValues([[status, nowIso, dl]]);
       return;
     }
   }
-  sheet.appendRow([date, status, nowIso]);
+  sheet.appendRow([date, status, nowIso, dl]);
 }
 
-function listEntriesForDate_(date) {
+function listEntriesForDate_(date, deadline) {
   var sheet = ss_().getSheetByName(SHEET_ENTRIES);
   var values = sheet.getDataRange().getValues();
+  var dl = normalizeDeadline_(deadline, false);
   var list = [];
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
@@ -256,13 +324,15 @@ function listEntriesForDate_(date) {
       ? Utilities.formatDate(row[1], TZ, 'yyyy-MM-dd')
       : String(row[1] || '').trim();
     if (rowDate !== date) continue;
+    var createdAt = row[2] instanceof Date ? row[2].toISOString() : String(row[2] || '');
     list.push({
       id: String(row[0]),
       date: rowDate,
-      createdAt: String(row[2]),
+      createdAt: createdAt,
       name: String(row[3]),
       need: String(row[4]),
-      note: String(row[5] || '')
+      note: String(row[5] || ''),
+      late: isEntryLate_(row[2], date, dl)
     });
   }
   return list;
@@ -279,8 +349,8 @@ function countByNeed_(entries) {
 function listPayload_(dateParam) {
   var date = normalizeDate_(dateParam);
   var cfg = configMap_();
-  var entries = listEntriesForDate_(date);
   var day = getDayRecord_(date);
+  var entries = listEntriesForDate_(date, day.deadline);
   return {
     ok: true,
     version: APP_VERSION,
@@ -288,6 +358,7 @@ function listPayload_(dateParam) {
       date: date,
       status: day.status,
       updatedAt: day.updatedAt || '',
+      deadline: day.deadline || DEFAULT_DEADLINE,
       title: cfg.title || 'お昼のドリップ',
       subtitle: cfg.subtitle || ''
     },
@@ -343,6 +414,7 @@ function historyPayload_(params) {
       date: d,
       status: status,
       updatedAt: dayUpdatedAt_(values[i][2]),
+      deadline: normalizeDeadline_(values[i][3], false),
       counts: countsMap[d] || { '必要': 0, '不要': 0, total: 0 }
     };
   }
@@ -357,6 +429,7 @@ function historyPayload_(params) {
         date: date,
         status: '営業中',
         updatedAt: '',
+        deadline: DEFAULT_DEADLINE,
         counts: countsMap[date]
       });
     }
@@ -509,7 +582,10 @@ function setDay_(params) {
   var date = normalizeDate_(params.date);
   var status = String(params.status || '').trim();
   if (DAY_STATUSES.indexOf(status) === -1) throw new Error('bad_day_status');
-  upsertDay_(date, status);
+  var deadline = params.deadline != null && String(params.deadline).trim() !== ''
+    ? normalizeDeadline_(params.deadline, true)
+    : (getDayRecord_(date).deadline || DEFAULT_DEADLINE);
+  upsertDay_(date, status, deadline);
   return listPayload_(date);
 }
 
