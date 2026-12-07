@@ -33,6 +33,7 @@
       </div>
       <div class="day-meta">
         <p id="day-status" class="day-status" hidden></p>
+        <p id="day-deadline" class="day-deadline" hidden></p>
         <p id="day-updated" class="day-updated" hidden></p>
       </div>
       <p id="day-subtitle" class="lede"></p>
@@ -96,6 +97,11 @@
                 <label class="choice"><input type="radio" name="day-status" value="お休み" /> お休み</label>
               </div>
             </fieldset>
+            <label>
+              締め切り時刻
+              <input id="org-deadline" type="time" value="12:50" step="60" />
+            </label>
+            <p class="hint">締切後も書けますが、一覧に「遅れ」と出ます。未設定時の既定は 12:50 です。</p>
             <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
           </div>
 
