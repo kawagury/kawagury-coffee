@@ -10,6 +10,10 @@
     status: document.getElementById('day-status'),
     updated: document.getElementById('day-updated'),
     subtitle: document.getElementById('day-subtitle'),
+    refreshBtn: document.getElementById('refresh-btn'),
+    pullIndicator: document.getElementById('pull-indicator'),
+    pullLabel: document.getElementById('pull-label'),
+    shell: document.querySelector('.shell'),
     formPanel: document.getElementById('form-panel'),
     formHeading: document.getElementById('form-heading'),
     editHint: document.getElementById('edit-hint'),
@@ -47,6 +51,8 @@
   };
   const appVersion = String(window.APP_VERSION || '0.0.0');
   let historyTimer = null;
+  let refreshPromise = null;
+  let lastResumeRefreshAt = 0;
 
   function renderVersion() {
     if (!els.version) return;
@@ -512,6 +518,131 @@
     applyPayload(data);
   }
 
+  function setRefreshing(busy) {
+    if (!els.refreshBtn) return;
+    els.refreshBtn.classList.toggle('is-busy', Boolean(busy));
+    els.refreshBtn.disabled = Boolean(busy);
+    els.refreshBtn.textContent = busy ? '更新中' : '更新';
+  }
+
+  async function softRefresh(options) {
+    const opts = options || {};
+    if (refreshPromise) return refreshPromise;
+
+    if (!isConfigured()) {
+      showDemo(currentDate());
+      return true;
+    }
+
+    setRefreshing(true);
+    refreshPromise = refresh(opts.date || currentDate())
+      .then(function () {
+        if (opts.announce) {
+          setMessage(els.formMessage, '最新の状態に更新しました');
+        }
+        if (els.orgPin.value.trim()) {
+          loadHistory(true);
+        }
+        return true;
+      })
+      .catch(function (err) {
+        setMessage(els.formMessage, humanError(err), true);
+        return false;
+      })
+      .then(function (ok) {
+        setRefreshing(false);
+        refreshPromise = null;
+        return ok;
+      });
+
+    return refreshPromise;
+  }
+
+  function maybeResumeRefresh() {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (now - lastResumeRefreshAt < 4000) return;
+    lastResumeRefreshAt = now;
+    softRefresh();
+  }
+
+  function setupPullToRefresh() {
+    if (!els.pullIndicator || !els.shell) return;
+
+    const THRESHOLD = 72;
+    let startY = 0;
+    let pulling = false;
+    let armed = false;
+    let currentPull = 0;
+
+    function resetPull() {
+      pulling = false;
+      armed = false;
+      currentPull = 0;
+      els.shell.classList.remove('is-pulling');
+      els.shell.style.transform = '';
+      els.pullIndicator.hidden = true;
+      els.pullIndicator.classList.remove('is-visible', 'is-armed');
+      els.pullLabel.textContent = 'ひっぱって更新';
+    }
+
+    function setPull(distance) {
+      currentPull = Math.min(distance, 120);
+      const progress = Math.min(currentPull / THRESHOLD, 1);
+      els.shell.classList.add('is-pulling');
+      els.shell.style.transform = 'translateY(' + (currentPull * 0.35) + 'px)';
+      els.pullIndicator.hidden = false;
+      els.pullIndicator.classList.add('is-visible');
+      armed = currentPull >= THRESHOLD;
+      els.pullIndicator.classList.toggle('is-armed', armed);
+      els.pullLabel.textContent = armed ? 'はなして更新' : 'ひっぱって更新';
+      els.pullIndicator.style.opacity = String(0.35 + progress * 0.65);
+    }
+
+    function isFormTarget(target) {
+      if (!target || !target.closest) return false;
+      return Boolean(target.closest('input, textarea, select, button, label, details'));
+    }
+
+    document.addEventListener('touchstart', function (event) {
+      if (refreshPromise || event.touches.length !== 1) return;
+      if (window.scrollY > 0) return;
+      if (isFormTarget(event.target)) return;
+      startY = event.touches[0].clientY;
+      pulling = true;
+      armed = false;
+      currentPull = 0;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function (event) {
+      if (!pulling || refreshPromise) return;
+      if (window.scrollY > 0) {
+        resetPull();
+        return;
+      }
+      const delta = event.touches[0].clientY - startY;
+      if (delta <= 0) {
+        resetPull();
+        pulling = true;
+        startY = event.touches[0].clientY;
+        return;
+      }
+      if (delta > 8 && event.cancelable) event.preventDefault();
+      setPull(delta);
+    }, { passive: false });
+
+    document.addEventListener('touchend', function () {
+      if (!pulling) return;
+      const shouldRefresh = armed;
+      resetPull();
+      if (shouldRefresh) softRefresh({ announce: true });
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () {
+      resetPull();
+    }, { passive: true });
+  }
+
   async function updateNeed(id, need) {
     setMessage(els.orgMessage, '更新中…');
     try {
@@ -754,15 +885,37 @@
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);
   }
 
+  if (els.refreshBtn) {
+    els.refreshBtn.addEventListener('click', function () {
+      softRefresh({ announce: true });
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') maybeResumeRefresh();
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) maybeResumeRefresh();
+  });
+
+  window.addEventListener('focus', function () {
+    maybeResumeRefresh();
+  });
+
+  setupPullToRefresh();
+
   els.orgDate.value = currentDate();
   renderVersion();
+  lastResumeRefreshAt = Date.now();
 
   if (!isConfigured()) {
     showDemo();
   } else {
-    refresh().catch(function (err) {
-      els.date.textContent = '読み込みに失敗しました';
-      setMessage(els.formMessage, humanError(err), true);
+    softRefresh().then(function (ok) {
+      if (!ok && !state.day) {
+        els.date.textContent = '読み込みに失敗しました';
+      }
     });
   }
 })();

@@ -61,7 +61,7 @@ https://kawagury.github.io/kawagury-coffee/84765dd338a5481ed014/
 
 ## バージョン
 
-セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.3.0` のように表示します。
+セマンティックバージョニング（`MAJOR.MINOR.PATCH`）です。ページ右下に `v1.3.1` のように表示します。
 
 | ファイル | 役割 |
 |---|---|
