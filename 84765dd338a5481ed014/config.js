@@ -1,3 +1,3 @@
 window.APP_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbzEuCdpjXMkdFsSwpyMhCzSek4bJZ2WlrnJukMUxC4z-HzRei6ourSBgxF7VW-ES5U/exec'
+  API_URL: 'https://script.google.com/macros/s/AKfycbxtISjMMn9435_l4O8qD54tO0OvTzfJqttqonsJYPhAU96eIZwfOzJgiVFenk09Z3v7/exec'
 };
