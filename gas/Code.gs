@@ -10,14 +10,16 @@
  *
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  * 締切以降の記入も受け付けるが、一覧では late として返す。
+ * Days 未登録の日付は status=未設定。管理者が反映するまで営業中／お休みにはならない。
  */
 
-var APP_VERSION = '1.4.0'; // version.js と揃える
+var APP_VERSION = '1.5.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
 var NEEDS = ['必要', '不要'];
 var DAY_STATUSES = ['営業中', 'お休み'];
+var STATUS_UNSET = '未設定';
 var TZ = 'Asia/Tokyo';
 var DEFAULT_DEADLINE = '12:50';
 var HISTORY_DEFAULT_DAYS = 60;
@@ -272,23 +274,27 @@ function isEntryLate_(createdAt, date, deadline) {
   return createdMin >= deadlineMinutes_(deadline);
 }
 
+function normalizeDayStatus_(value) {
+  var status = String(value || '').trim();
+  if (DAY_STATUSES.indexOf(status) !== -1) return status;
+  return STATUS_UNSET;
+}
+
 function getDayRecord_(date) {
   var sheet = ss_().getSheetByName(SHEET_DAYS);
   var values = sheet.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
     if (dayRowDate_(values[i][0]) !== date) continue;
-    var status = String(values[i][1] || '').trim();
-    if (DAY_STATUSES.indexOf(status) === -1) status = '営業中';
     return {
       date: date,
-      status: status,
+      status: normalizeDayStatus_(values[i][1]),
       updatedAt: dayUpdatedAt_(values[i][2]),
       deadline: normalizeDeadline_(values[i][3], false)
     };
   }
   return {
     date: date,
-    status: '営業中',
+    status: STATUS_UNSET,
     updatedAt: '',
     deadline: DEFAULT_DEADLINE
   };
@@ -408,11 +414,9 @@ function historyPayload_(params) {
   for (var i = 1; i < values.length; i++) {
     var d = dayRowDate_(values[i][0]);
     if (!d || d < start || d > end) continue;
-    var status = String(values[i][1] || '').trim();
-    if (DAY_STATUSES.indexOf(status) === -1) status = '営業中';
     byDate[d] = {
       date: d,
-      status: status,
+      status: normalizeDayStatus_(values[i][1]),
       updatedAt: dayUpdatedAt_(values[i][2]),
       deadline: normalizeDeadline_(values[i][3], false),
       counts: countsMap[d] || { '必要': 0, '不要': 0, total: 0 }
@@ -427,7 +431,7 @@ function historyPayload_(params) {
     } else if (countsMap[date]) {
       list.push({
         date: date,
-        status: '営業中',
+        status: STATUS_UNSET,
         updatedAt: '',
         deadline: DEFAULT_DEADLINE,
         counts: countsMap[date]
