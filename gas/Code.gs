@@ -13,7 +13,7 @@
  * Days 未登録の日付は status=未設定。管理者が反映するまで営業中／お休みにはならない。
  */
 
-var APP_VERSION = '1.5.0'; // version.js と揃える
+var APP_VERSION = '1.5.1'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
@@ -311,7 +311,8 @@ function upsertDay_(date, status, deadline) {
   var dl = normalizeDeadline_(deadline, true);
   for (var i = 1; i < values.length; i++) {
     if (dayRowDate_(values[i][0]) === date) {
-      sheet.getRange(i + 1, 2, i + 1, 4).setValues([[status, nowIso, dl]]);
+      // getRange(row, column, numRows, numColumns)
+      sheet.getRange(i + 1, 2, 1, 3).setValues([[status, nowIso, dl]]);
       return;
     }
   }
