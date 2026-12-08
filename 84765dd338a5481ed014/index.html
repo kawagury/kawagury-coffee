@@ -24,6 +24,17 @@
     <span id="pull-label">ひっぱって更新</span>
   </div>
 
+  <div id="status-modal" class="status-modal" hidden>
+    <div class="status-modal__backdrop" data-status-dismiss tabindex="-1"></div>
+    <div class="status-modal__card" role="dialog" aria-modal="true" aria-labelledby="status-modal-title">
+      <p class="status-modal__eyebrow" id="status-modal-date"></p>
+      <p class="status-modal__status" id="status-modal-status"></p>
+      <h2 class="status-modal__title" id="status-modal-title"></h2>
+      <p class="status-modal__body" id="status-modal-body"></p>
+      <button type="button" id="status-modal-close" class="status-modal__btn">了解</button>
+    </div>
+  </div>
+
   <main class="shell">
     <header class="brand">
       <p class="brand__mark" id="day-title">お昼のドリップ</p>

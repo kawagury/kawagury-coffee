@@ -2,6 +2,7 @@
   const config = window.APP_CONFIG || {};
   const apiUrl = (config.API_URL || '').trim();
   const STORAGE_PREFIX = 'kawagury-drip:';
+  const STATUS_SEEN_KEY = STORAGE_PREFIX + 'status-seen';
   const HISTORY_DAYS = 60;
   const DEFAULT_DEADLINE = '12:50';
 
@@ -41,7 +42,13 @@
     orgHistoryEmpty: document.getElementById('org-history-empty'),
     orgActions: document.getElementById('org-actions'),
     orgMessage: document.getElementById('org-message'),
-    version: document.getElementById('app-version')
+    version: document.getElementById('app-version'),
+    statusModal: document.getElementById('status-modal'),
+    statusModalDate: document.getElementById('status-modal-date'),
+    statusModalStatus: document.getElementById('status-modal-status'),
+    statusModalTitle: document.getElementById('status-modal-title'),
+    statusModalBody: document.getElementById('status-modal-body'),
+    statusModalClose: document.getElementById('status-modal-close')
   };
 
   let state = {
@@ -56,6 +63,7 @@
   let historyTimer = null;
   let refreshPromise = null;
   let lastResumeRefreshAt = 0;
+  let statusModalOpen = false;
 
   function renderVersion() {
     if (!els.version) return;
@@ -188,6 +196,82 @@
     if (now.date > day.date) return true;
     if (now.date < day.date) return false;
     return now.time >= deadline;
+  }
+
+  function loadStatusSeen() {
+    try {
+      const raw = localStorage.getItem(STATUS_SEEN_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.date || !parsed.status) return null;
+      return parsed;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveStatusSeen(day) {
+    if (!day || !day.date) return;
+    localStorage.setItem(STATUS_SEEN_KEY, JSON.stringify({
+      date: day.date,
+      status: day.status || '未設定'
+    }));
+  }
+
+  function statusModalCopy(day) {
+    const status = day.status || '未設定';
+    const deadline = normalizeDeadline(day.deadline);
+    if (status === 'お休み') {
+      return {
+        title: '本日はお休みです',
+        body: '要否の送信はできません。営業日になったらまた開いて確認してください。'
+      };
+    }
+    if (status === '未設定') {
+      return {
+        title: '開催はまだ未設定です',
+        body: '管理者の反映前です。要否の送信はできますが、営業中かどうかはこれから決まります。'
+      };
+    }
+    return {
+      title: '本日は営業中です',
+      body: '締切は ' + deadline + ' です。締切後の送信もできますが「遅れ」と表示されます。'
+    };
+  }
+
+  function hideStatusModal() {
+    if (!els.statusModal) return;
+    els.statusModal.hidden = true;
+    statusModalOpen = false;
+    document.body.style.overflow = '';
+  }
+
+  function showStatusModal(day) {
+    if (!els.statusModal || !day) return;
+    const copy = statusModalCopy(day);
+    els.statusModalDate.textContent = formatDateJa(day.date);
+    els.statusModalStatus.textContent = day.status || '未設定';
+    els.statusModalStatus.className =
+      'status-modal__status day-status--' + (day.status || '未設定');
+    els.statusModalTitle.textContent = copy.title;
+    els.statusModalBody.textContent = copy.body;
+    els.statusModal.hidden = false;
+    statusModalOpen = true;
+    document.body.style.overflow = 'hidden';
+    if (els.statusModalClose) els.statusModalClose.focus();
+  }
+
+  function maybeShowStatusModal(day) {
+    if (!day || day.date !== todayJst()) return;
+    if (statusModalOpen) return;
+    const seen = loadStatusSeen();
+    if (seen && seen.date === day.date && seen.status === day.status) return;
+    showStatusModal(day);
+  }
+
+  function dismissStatusModal() {
+    if (state.day) saveStatusSeen(state.day);
+    hideStatusModal();
   }
 
   function setMessage(el, text, isError) {
@@ -596,6 +680,7 @@
     renderCounts(data.counts);
     renderList(state.entries);
     renderOrganizerActions(state.entries);
+    maybeShowStatusModal(state.day);
   }
 
   async function refresh(date) {
@@ -1019,6 +1104,23 @@
       softRefresh({ announce: true });
     });
   }
+
+  if (els.statusModal) {
+    els.statusModal.addEventListener('click', function (event) {
+      const target = event.target;
+      if (target && target.getAttribute && target.getAttribute('data-status-dismiss') != null) {
+        dismissStatusModal();
+      }
+    });
+  }
+  if (els.statusModalClose) {
+    els.statusModalClose.addEventListener('click', function () {
+      dismissStatusModal();
+    });
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && statusModalOpen) dismissStatusModal();
+  });
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') maybeResumeRefresh();
