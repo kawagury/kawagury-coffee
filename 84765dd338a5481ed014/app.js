@@ -22,6 +22,7 @@
     shell: document.querySelector('.shell'),
     formPanel: document.getElementById('form-panel'),
     formHeading: document.getElementById('form-heading'),
+    formSummaryHint: document.getElementById('form-summary-hint'),
     editHint: document.getElementById('edit-hint'),
     form: document.getElementById('need-form'),
     name: document.getElementById('name'),
@@ -29,10 +30,12 @@
     submit: document.getElementById('submit-btn'),
     cancel: document.getElementById('cancel-btn'),
     formMessage: document.getElementById('form-message'),
+    listPanel: document.getElementById('list-panel'),
     listHeading: document.getElementById('list-heading'),
     list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
     counts: document.getElementById('counts'),
+    schedulePanel: document.getElementById('schedule-panel'),
     schedule: document.getElementById('week-schedule'),
     scheduleEmpty: document.getElementById('schedule-empty'),
     organizer: document.getElementById('organizer'),
@@ -354,17 +357,28 @@
     saveMine(state.day.date, state.mine);
   }
 
+  function openPanel(panel) {
+    if (panel) panel.open = true;
+  }
+
   function renderFormMode() {
     const editing = Boolean(state.mine);
     const closed = state.day && state.day.status === 'お休み';
     const isToday = state.day && state.day.date === todayJst();
 
-    if (editing) {
-      els.formHeading.textContent = '自分の要否を変更';
-    } else if (state.day && !isToday) {
-      els.formHeading.textContent = formatDateShort(state.day.date) + 'の要否を書く';
-    } else {
-      els.formHeading.textContent = '要否を書く';
+    if (els.formHeading) {
+      els.formHeading.textContent = '要否';
+    }
+    if (els.formSummaryHint) {
+      if (editing) {
+        els.formSummaryHint.textContent = '自分の回答を変更';
+      } else if (state.day && !isToday) {
+        els.formSummaryHint.textContent = formatDateShort(state.day.date) + 'の要否を送る';
+      } else if (closed) {
+        els.formSummaryHint.textContent = 'お休みのため送信不可';
+      } else {
+        els.formSummaryHint.textContent = '名前と要否を送る';
+      }
     }
     els.editHint.hidden = !editing;
     els.cancel.hidden = !editing;
@@ -446,7 +460,7 @@
     }
 
     if (els.listHeading) {
-      els.listHeading.textContent = isToday ? '本日の一覧' : formatDateShort(day.date) + 'の一覧';
+      els.listHeading.textContent = isToday ? '一覧' : formatDateShort(day.date) + 'の一覧';
     }
 
     document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
@@ -762,7 +776,11 @@
     setViewDate(date);
     if (!isConfigured()) {
       showDemo(date);
-      if (previous !== date) emphasizeDateSwitch();
+      if (previous !== date) {
+        emphasizeDateSwitch();
+        openPanel(els.formPanel);
+        openPanel(els.listPanel);
+      }
       return;
     }
     setMessage(els.formMessage, '読み込み中…');
@@ -770,6 +788,8 @@
       await refresh(date);
       if (previous !== date) {
         emphasizeDateSwitch();
+        openPanel(els.formPanel);
+        openPanel(els.listPanel);
         const closed = state.day && state.day.status === 'お休み';
         if (!closed) {
           if (date === todayJst()) {

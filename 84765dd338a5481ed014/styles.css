@@ -298,10 +298,72 @@ body {
   gap: 0.4rem 1rem;
 }
 
-.panel h2 {
+.panel h2,
+.panel-fold__title {
   font-family: var(--font-display);
   font-size: 1.2rem;
   font-weight: 500;
+}
+
+.panel-fold {
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel-fold__summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem 1.2rem;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-body);
+}
+
+.panel-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-fold__summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: 0.25rem;
+  border-right: 1.5px solid rgba(196, 180, 164, 0.7);
+  border-bottom: 1.5px solid rgba(196, 180, 164, 0.7);
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+
+.panel-fold[open] > .panel-fold__summary::after {
+  transform: rotate(-135deg);
+  translate: 0 0.15rem;
+}
+
+.panel-fold__title {
+  color: var(--ink);
+}
+
+.panel-fold__hint,
+.panel-fold__summary .counts {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.panel-fold__body {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0 1.2rem 1.15rem;
+}
+
+.panel-fold[open] {
+  border-color: rgba(212, 163, 92, 0.28);
 }
 
 .counts {
@@ -937,5 +999,17 @@ details summary::-webkit-details-marker {
   .panel,
   .org-panel {
     padding: 1rem;
+  }
+
+  .panel-fold {
+    padding: 0;
+  }
+
+  .panel-fold__summary {
+    padding: 0.95rem 1rem;
+  }
+
+  .panel-fold__body {
+    padding: 0 1rem 1rem;
   }
 }
