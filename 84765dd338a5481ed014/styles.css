@@ -124,11 +124,15 @@ body {
 }
 
 .day-date-row.is-flash {
-  animation: date-flash 0.9s ease;
+  animation: date-flash 1s ease;
 }
 
 .day-view-note {
-  margin: 0.35rem 0 0;
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgba(212, 163, 92, 0.35);
+  border-radius: 8px;
+  background: rgba(212, 163, 92, 0.12);
   color: var(--accent);
   font-size: 0.86rem;
   font-weight: 500;
@@ -141,12 +145,15 @@ body {
 @keyframes date-flash {
   0% {
     transform: translateY(0);
+    filter: brightness(1);
   }
-  30% {
-    transform: translateY(-2px);
+  35% {
+    transform: translateY(-3px);
+    filter: brightness(1.25);
   }
   100% {
     transform: none;
+    filter: brightness(1);
   }
 }
 
