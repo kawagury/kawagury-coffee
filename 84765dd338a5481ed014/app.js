@@ -10,6 +10,8 @@
   const els = {
     title: document.getElementById('day-title'),
     date: document.getElementById('day-date'),
+    dateRow: document.getElementById('day-date-row'),
+    viewNote: document.getElementById('day-view-note'),
     status: document.getElementById('day-status'),
     deadline: document.getElementById('day-deadline'),
     updated: document.getElementById('day-updated'),
@@ -69,6 +71,7 @@
   let refreshPromise = null;
   let lastResumeRefreshAt = 0;
   let statusModalOpen = false;
+  let dateFlashTimer = null;
 
   function renderVersion() {
     if (!els.version) return;
@@ -354,8 +357,15 @@
   function renderFormMode() {
     const editing = Boolean(state.mine);
     const closed = state.day && state.day.status === 'お休み';
+    const isToday = state.day && state.day.date === todayJst();
 
-    els.formHeading.textContent = editing ? '自分の要否を変更' : '要否を書く';
+    if (editing) {
+      els.formHeading.textContent = '自分の要否を変更';
+    } else if (state.day && !isToday) {
+      els.formHeading.textContent = formatDateShort(state.day.date) + 'の要否を書く';
+    } else {
+      els.formHeading.textContent = '要否を書く';
+    }
     els.editHint.hidden = !editing;
     els.cancel.hidden = !editing;
     els.submit.textContent = editing ? '変更する' : '送信する';
@@ -378,6 +388,35 @@
     });
   }
 
+  function updateViewNote(day) {
+    if (!els.viewNote || !day) return;
+    const isToday = day.date === todayJst();
+    if (els.dateRow) els.dateRow.classList.toggle('is-switched', !isToday);
+    if (isToday) {
+      els.viewNote.hidden = true;
+      els.viewNote.textContent = '';
+      return;
+    }
+    els.viewNote.hidden = false;
+    els.viewNote.textContent =
+      formatDateShort(day.date) + ' を表示中。この日の要否も登録できます';
+  }
+
+  function emphasizeDateSwitch() {
+    if (!els.dateRow) return;
+    els.dateRow.classList.remove('is-flash');
+    // reflow so the animation can replay
+    void els.dateRow.offsetWidth;
+    els.dateRow.classList.add('is-flash');
+    if (dateFlashTimer) window.clearTimeout(dateFlashTimer);
+    dateFlashTimer = window.setTimeout(function () {
+      els.dateRow.classList.remove('is-flash');
+    }, 900);
+    if (els.dateRow && els.dateRow.scrollIntoView) {
+      els.dateRow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function renderDay(day) {
     if (!day) return;
     const isToday = day.date === todayJst();
@@ -389,6 +428,7 @@
     els.status.hidden = false;
     els.status.textContent = day.status;
     els.status.className = 'day-status day-status--' + day.status;
+    updateViewNote(day);
 
     if (els.deadline) {
       els.deadline.hidden = false;
@@ -428,7 +468,9 @@
       msg.indexOf('登録') !== -1 ||
       msg.indexOf('変更') !== -1 ||
       msg.indexOf('取消') !== -1 ||
-      msg.indexOf('最新') !== -1;
+      msg.indexOf('最新') !== -1 ||
+      msg.indexOf('表示中') !== -1 ||
+      msg.indexOf('戻しました') !== -1;
 
     if (day.status === 'お休み') {
       setMessage(els.formMessage, 'この日はお休みです', true);
@@ -716,15 +758,32 @@
   }
 
   async function loadScheduleDate(date) {
+    const previous = state.day && state.day.date;
     setViewDate(date);
     if (!isConfigured()) {
       showDemo(date);
+      if (previous !== date) emphasizeDateSwitch();
       return;
     }
     setMessage(els.formMessage, '読み込み中…');
     try {
       await refresh(date);
-      setMessage(els.formMessage, '');
+      if (previous !== date) {
+        emphasizeDateSwitch();
+        const closed = state.day && state.day.status === 'お休み';
+        if (!closed) {
+          if (date === todayJst()) {
+            setMessage(els.formMessage, '本日の表示に戻しました');
+          } else {
+            setMessage(
+              els.formMessage,
+              formatDateShort(date) + ' を表示中。この日の要否を登録できます'
+            );
+          }
+        }
+      } else {
+        setMessage(els.formMessage, '');
+      }
       renderSchedule(state.schedule);
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);

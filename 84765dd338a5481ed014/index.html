@@ -38,10 +38,11 @@
   <main class="shell">
     <header class="brand">
       <p class="brand__mark" id="day-title">お昼のドリップ</p>
-      <div class="day-date-row">
+      <div class="day-date-row" id="day-date-row">
         <p id="day-date" class="day-date">読み込み中…</p>
         <button type="button" id="refresh-btn" class="refresh-btn" aria-label="最新の状態に更新">更新</button>
       </div>
+      <p id="day-view-note" class="day-view-note" hidden></p>
       <div class="day-meta">
         <p id="day-status" class="day-status" hidden></p>
         <p id="day-deadline" class="day-deadline" hidden></p>
@@ -90,7 +91,7 @@
       <div class="panel__head">
         <h2 id="schedule-heading">直近の予定</h2>
       </div>
-      <p class="hint">本日からの7日分です。日付を選ぶとその日の一覧に切り替わります。</p>
+      <p class="hint">本日からの7日分です。日付を選ぶとその日に切り替わり、要否の登録もできます。</p>
       <ul id="week-schedule" class="schedule-list"></ul>
       <p id="schedule-empty" class="empty" hidden>予定を読み込めませんでした。</p>
     </section>
