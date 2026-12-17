@@ -356,7 +356,12 @@ body {
   text-align: right;
 }
 
-.panel-fold__body {
+/* display を常時指定すると、閉じた details でも中身が見える端末がある */
+.panel-fold > .panel-fold__body {
+  display: none;
+}
+
+.panel-fold[open] > .panel-fold__body {
   display: grid;
   gap: 0.85rem;
   padding: 0 1.2rem 1.15rem;
@@ -1009,7 +1014,7 @@ details summary::-webkit-details-marker {
     padding: 0.95rem 1rem;
   }
 
-  .panel-fold__body {
+  .panel-fold[open] > .panel-fold__body {
     padding: 0 1rem 1rem;
   }
 }
