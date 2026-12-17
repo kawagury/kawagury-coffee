@@ -4,6 +4,7 @@
   const STORAGE_PREFIX = 'kawagury-drip:';
   const STATUS_SEEN_KEY = STORAGE_PREFIX + 'status-seen';
   const HISTORY_DAYS = 60;
+  const SCHEDULE_DAYS = 7;
   const DEFAULT_DEADLINE = '12:50';
 
   const els = {
@@ -30,6 +31,8 @@
     list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
     counts: document.getElementById('counts'),
+    schedule: document.getElementById('week-schedule'),
+    scheduleEmpty: document.getElementById('schedule-empty'),
     organizer: document.getElementById('organizer'),
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
@@ -57,10 +60,12 @@
     mine: null,
     apiVersion: null,
     history: [],
-    historyLoadedForPin: ''
+    historyLoadedForPin: '',
+    schedule: []
   };
   const appVersion = String(window.APP_VERSION || '0.0.0');
   let historyTimer = null;
+  let scheduleTimer = null;
   let refreshPromise = null;
   let lastResumeRefreshAt = 0;
   let statusModalOpen = false;
@@ -144,6 +149,25 @@
       day: 'numeric',
       weekday: 'short'
     }).format(d);
+  }
+
+  function shiftDateIso(iso, deltaDays) {
+    const parts = String(iso).split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    d.setDate(d.getDate() + deltaDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function scheduleDatesFromToday() {
+    const start = todayJst();
+    const dates = [];
+    for (let i = 0; i < SCHEDULE_DAYS; i++) {
+      dates.push(shiftDateIso(start, i));
+    }
+    return dates;
   }
 
   function formatUpdatedAt(iso) {
@@ -652,6 +676,107 @@
     }
   }
 
+  function renderSchedule(items) {
+    if (!els.schedule) return;
+    const list = items || [];
+    state.schedule = list;
+    els.schedule.innerHTML = '';
+    if (els.scheduleEmpty) els.scheduleEmpty.hidden = list.length > 0;
+    const current = state.day && state.day.date;
+
+    list.forEach(function (day) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'schedule-item' + (day.date === current ? ' is-current' : '');
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'schedule-item__date';
+      dateEl.textContent = formatDateShort(day.date) +
+        (day.date === todayJst() ? '（本日）' : '');
+
+      const statusEl = document.createElement('span');
+      const status = day.status || '未設定';
+      statusEl.className = 'schedule-item__status schedule-item__status--' + status;
+      statusEl.textContent = status;
+
+      const meta = document.createElement('span');
+      meta.className = 'schedule-item__meta';
+      meta.textContent = '締切 ' + normalizeDeadline(day.deadline);
+
+      btn.appendChild(dateEl);
+      btn.appendChild(statusEl);
+      btn.appendChild(meta);
+      btn.addEventListener('click', function () {
+        loadScheduleDate(day.date);
+      });
+      li.appendChild(btn);
+      els.schedule.appendChild(li);
+    });
+  }
+
+  async function loadScheduleDate(date) {
+    setViewDate(date);
+    if (!isConfigured()) {
+      showDemo(date);
+      return;
+    }
+    setMessage(els.formMessage, '読み込み中…');
+    try {
+      await refresh(date);
+      setMessage(els.formMessage, '');
+      renderSchedule(state.schedule);
+    } catch (err) {
+      setMessage(els.formMessage, humanError(err), true);
+    }
+  }
+
+  async function loadWeekSchedule() {
+    if (!els.schedule) return;
+    const dates = scheduleDatesFromToday();
+
+    if (!isConfigured()) {
+      renderSchedule(dates.map(function (date) {
+        return {
+          date: date,
+          status: date === todayJst() ? ((state.day && state.day.status) || '未設定') : '未設定',
+          deadline: DEFAULT_DEADLINE
+        };
+      }));
+      return;
+    }
+
+    try {
+      const results = await Promise.all(dates.map(function (date) {
+        return api('list', { date: date }).then(function (data) {
+          if (!data || !data.ok || !data.day) {
+            return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
+          }
+          return {
+            date: data.day.date,
+            status: data.day.status || '未設定',
+            deadline: data.day.deadline || DEFAULT_DEADLINE
+          };
+        }).catch(function () {
+          return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
+        });
+      }));
+      renderSchedule(results);
+    } catch (err) {
+      if (els.scheduleEmpty) {
+        els.schedule.innerHTML = '';
+        els.scheduleEmpty.hidden = false;
+      }
+    }
+  }
+
+  function scheduleWeekLoad() {
+    if (scheduleTimer) window.clearTimeout(scheduleTimer);
+    scheduleTimer = window.setTimeout(function () {
+      loadWeekSchedule();
+    }, 200);
+  }
+
   function applyPayload(data) {
     if (!data || !data.ok) {
       throw new Error((data && data.error) || 'unknown_error');
@@ -681,6 +806,9 @@
     renderList(state.entries);
     renderOrganizerActions(state.entries);
     maybeShowStatusModal(state.day);
+    if (state.schedule && state.schedule.length) {
+      renderSchedule(state.schedule);
+    }
   }
 
   async function refresh(date) {
@@ -713,6 +841,7 @@
         if (els.orgPin.value.trim()) {
           loadHistory(true);
         }
+        scheduleWeekLoad();
         return true;
       })
       .catch(function (err) {
@@ -1024,6 +1153,7 @@
         formatDateJa(date) + ' を「' + status + '」（締切 ' + deadline + '）にしました'
       );
       loadHistory(true);
+      scheduleWeekLoad();
     } catch (err) {
       setMessage(els.orgMessage, humanError(err), true);
     }
@@ -1097,6 +1227,7 @@
       counts: { '必要': 1, '不要': 1, total: 2 }
     });
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);
+    scheduleWeekLoad();
   }
 
   if (els.refreshBtn) {
