@@ -56,7 +56,11 @@
     statusModalStatus: document.getElementById('status-modal-status'),
     statusModalTitle: document.getElementById('status-modal-title'),
     statusModalBody: document.getElementById('status-modal-body'),
-    statusModalClose: document.getElementById('status-modal-close')
+    statusModalClose: document.getElementById('status-modal-close'),
+    bootLoading: document.getElementById('boot-loading'),
+    bootLabel: document.getElementById('boot-loading-label'),
+    bootFill: document.getElementById('boot-loading-fill'),
+    bootCount: document.getElementById('boot-loading-count')
   };
 
   let state = {
@@ -75,6 +79,9 @@
   let lastResumeRefreshAt = 0;
   let statusModalOpen = false;
   let dateFlashTimer = null;
+  const BOOT_TOTAL = 1 + SCHEDULE_DAYS;
+  let bootActive = true;
+  let bootCompleted = 0;
 
   function renderVersion() {
     if (!els.version) return;
@@ -291,7 +298,26 @@
     if (els.statusModalClose) els.statusModalClose.focus();
   }
 
+  function setBootProgress(completed, label) {
+    bootCompleted = Math.max(0, Math.min(BOOT_TOTAL, completed));
+    const ratio = BOOT_TOTAL ? bootCompleted / BOOT_TOTAL : 0;
+    if (els.bootFill) els.bootFill.style.width = Math.round(ratio * 100) + '%';
+    if (els.bootCount) els.bootCount.textContent = bootCompleted + ' / ' + BOOT_TOTAL;
+    if (els.bootLabel && label) els.bootLabel.textContent = label;
+  }
+
+  function hideBootLoading() {
+    bootActive = false;
+    document.body.classList.remove('is-booting');
+    if (els.bootLoading) {
+      els.bootLoading.hidden = true;
+      els.bootLoading.setAttribute('aria-busy', 'false');
+    }
+    if (state.day) maybeShowStatusModal(state.day);
+  }
+
   function maybeShowStatusModal(day) {
+    if (bootActive) return;
     if (!day || day.date !== todayJst()) return;
     if (statusModalOpen) return;
     const seen = loadStatusSeen();
@@ -810,18 +836,27 @@
     }
   }
 
-  async function loadWeekSchedule() {
+  async function loadWeekSchedule(options) {
+    const opts = options || {};
     if (!els.schedule) return;
     const dates = scheduleDatesFromToday();
+    let loaded = 0;
+
+    function markScheduleItem() {
+      loaded += 1;
+      if (opts.onItem) opts.onItem(loaded, dates.length);
+    }
 
     if (!isConfigured()) {
-      renderSchedule(dates.map(function (date) {
+      const demo = dates.map(function (date) {
+        markScheduleItem();
         return {
           date: date,
           status: date === todayJst() ? ((state.day && state.day.status) || '未設定') : '未設定',
           deadline: DEFAULT_DEADLINE
         };
-      }));
+      });
+      renderSchedule(demo);
       return;
     }
 
@@ -838,6 +873,9 @@
           };
         }).catch(function () {
           return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
+        }).then(function (item) {
+          markScheduleItem();
+          return item;
         });
       }));
       renderSchedule(results);
@@ -920,7 +958,7 @@
         if (els.orgPin.value.trim()) {
           loadHistory(true);
         }
-        scheduleWeekLoad();
+        if (!bootActive) scheduleWeekLoad();
         return true;
       })
       .catch(function (err) {
@@ -937,6 +975,7 @@
   }
 
   function maybeResumeRefresh() {
+    if (bootActive) return;
     if (document.visibilityState && document.visibilityState !== 'visible') return;
     const now = Date.now();
     if (now - lastResumeRefreshAt < 4000) return;
@@ -1306,7 +1345,7 @@
       counts: { '必要': 1, '不要': 1, total: 2 }
     });
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);
-    scheduleWeekLoad();
+    if (!bootActive) scheduleWeekLoad();
   }
 
   if (els.refreshBtn) {
@@ -1346,17 +1385,39 @@
 
   setupPullToRefresh();
 
-  els.orgDate.value = currentDate();
-  renderVersion();
-  lastResumeRefreshAt = Date.now();
+  async function bootLoad() {
+    document.body.classList.add('is-booting');
+    setBootProgress(0, '読み込み中…');
+    try {
+      if (!isConfigured()) {
+        showDemo();
+        setBootProgress(1, '予定を準備中…');
+        await loadWeekSchedule({
+          onItem: function (done, total) {
+            setBootProgress(1 + done, '予定を準備中… (' + done + '/' + total + ')');
+          }
+        });
+        return;
+      }
 
-  if (!isConfigured()) {
-    showDemo();
-  } else {
-    softRefresh().then(function (ok) {
+      const ok = await softRefresh();
+      setBootProgress(1, ok ? '予定を読み込み中…' : '本日の読み込みに失敗しました');
       if (!ok && !state.day) {
         els.date.textContent = '読み込みに失敗しました';
       }
-    });
+      await loadWeekSchedule({
+        onItem: function (done, total) {
+          setBootProgress(1 + done, '予定を読み込み中… (' + done + '/' + total + ')');
+        }
+      });
+      setBootProgress(BOOT_TOTAL, 'まもなく表示します');
+    } finally {
+      hideBootLoading();
+    }
   }
+
+  els.orgDate.value = currentDate();
+  renderVersion();
+  lastResumeRefreshAt = Date.now();
+  bootLoad();
 })();
