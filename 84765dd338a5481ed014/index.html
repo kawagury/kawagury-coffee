@@ -16,10 +16,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.8.1" />
+  <link rel="stylesheet" href="styles.css?v=1.9.0" />
 </head>
-<body>
+<body class="is-booting">
   <div class="atmosphere" aria-hidden="true"></div>
+  <div id="boot-loading" class="boot-loading" role="status" aria-live="polite" aria-busy="true">
+    <div class="boot-loading__card">
+      <p class="boot-loading__mark">お昼のドリップ</p>
+      <p id="boot-loading-label" class="boot-loading__label">読み込み中…</p>
+      <div class="boot-loading__track" aria-hidden="true">
+        <span id="boot-loading-fill" class="boot-loading__fill"></span>
+      </div>
+      <p id="boot-loading-count" class="boot-loading__count">0 / 8</p>
+    </div>
+  </div>
   <div id="pull-indicator" class="pull-indicator" hidden aria-hidden="true">
     <span id="pull-label">ひっぱって更新</span>
   </div>
@@ -169,8 +179,8 @@
     </footer>
   </main>
 
-  <script src="version.js?v=1.8.1"></script>
-  <script src="config.js?v=1.8.1"></script>
-  <script src="app.js?v=1.8.1"></script>
+  <script src="version.js?v=1.9.0"></script>
+  <script src="config.js?v=1.9.0"></script>
+  <script src="app.js?v=1.9.0"></script>
 </body>
 </html>
