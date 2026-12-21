@@ -24,6 +24,9 @@
     formHeading: document.getElementById('form-heading'),
     formSummaryHint: document.getElementById('form-summary-hint'),
     editHint: document.getElementById('edit-hint'),
+    closedCommentHint: document.getElementById('closed-comment-hint'),
+    needFieldset: document.getElementById('need-fieldset'),
+    noteLabelText: document.getElementById('note-label-text'),
     form: document.getElementById('need-form'),
     name: document.getElementById('name'),
     note: document.getElementById('note'),
@@ -261,7 +264,7 @@
     if (status === 'お休み') {
       return {
         title: '本日はお休みです',
-        body: '要否の送信はできません。営業日になったらまた開いて確認してください。'
+        body: '要否は送れませんが、名前とコメントは書けます。'
       };
     }
     if (status === '未設定') {
@@ -393,22 +396,34 @@
     const isToday = state.day && state.day.date === todayJst();
 
     if (els.formHeading) {
-      els.formHeading.textContent = '要否';
+      els.formHeading.textContent = closed ? 'コメント' : '要否';
     }
     if (els.formSummaryHint) {
-      if (editing) {
+      if (closed) {
+        els.formSummaryHint.textContent = editing ? '自分のコメントを変更' : 'お休みでもコメント可';
+      } else if (editing) {
         els.formSummaryHint.textContent = '自分の回答を変更';
       } else if (state.day && !isToday) {
         els.formSummaryHint.textContent = formatDateShort(state.day.date) + 'の要否を送る';
-      } else if (closed) {
-        els.formSummaryHint.textContent = 'お休みのため送信不可';
       } else {
         els.formSummaryHint.textContent = '名前と要否を送る';
       }
     }
     els.editHint.hidden = !editing;
+    if (els.closedCommentHint) els.closedCommentHint.hidden = !closed;
+    if (els.needFieldset) els.needFieldset.hidden = Boolean(closed);
+    if (els.noteLabelText) {
+      els.noteLabelText.innerHTML = closed
+        ? 'コメント'
+        : 'ひとこと <span class="optional">任意</span>';
+    }
+    if (els.note) {
+      els.note.placeholder = closed ? 'ひとことどうぞ' : '少し多めに';
+    }
     els.cancel.hidden = !editing;
-    els.submit.textContent = editing ? '変更する' : '送信する';
+    els.submit.textContent = editing
+      ? (closed ? 'コメントを変更' : '変更する')
+      : (closed ? 'コメントを送る' : '送信する');
 
     if (editing) {
       els.name.value = state.mine.name || '';
@@ -419,12 +434,16 @@
       if (needRadio) needRadio.checked = true;
     }
 
-    els.formPanel.classList.toggle('is-disabled', Boolean(closed));
-    els.submit.disabled = Boolean(closed);
-    els.cancel.disabled = Boolean(closed);
+    els.formPanel.classList.remove('is-disabled');
+    els.submit.disabled = false;
+    els.cancel.disabled = false;
     Array.prototype.forEach.call(els.form.elements, function (el) {
       if (el === els.submit || el === els.cancel) return;
-      el.disabled = Boolean(closed);
+      if (closed && (el.name === 'need' || (el.closest && el.closest('#need-fieldset')))) {
+        el.disabled = true;
+        return;
+      }
+      el.disabled = false;
     });
   }
 
@@ -438,8 +457,9 @@
       return;
     }
     els.viewNote.hidden = false;
-    els.viewNote.textContent =
-      formatDateShort(day.date) + ' を表示中。この日の要否も登録できます';
+    els.viewNote.textContent = day.status === 'お休み'
+      ? formatDateShort(day.date) + ' を表示中。お休みでもコメントは書けます'
+      : formatDateShort(day.date) + ' を表示中。この日の要否も登録できます';
   }
 
   function emphasizeDateSwitch() {
@@ -513,7 +533,9 @@
       msg.indexOf('戻しました') !== -1;
 
     if (day.status === 'お休み') {
-      setMessage(els.formMessage, 'この日はお休みです', true);
+      if (!keepActionMsg) {
+        setMessage(els.formMessage, 'お休みの日です。コメントは送れます');
+      }
     } else if (day.status === '未設定') {
       if (!keepActionMsg) {
         setMessage(els.formMessage, '開催はまだ未設定です。要否の送信はできます');
@@ -536,6 +558,11 @@
   function renderCounts(counts) {
     if (!counts) {
       els.counts.textContent = '';
+      return;
+    }
+    const closed = state.day && state.day.status === 'お休み';
+    if (closed) {
+      els.counts.textContent = 'コメント ' + (counts['コメント'] || counts.total || 0);
       return;
     }
     els.counts.textContent =
@@ -568,10 +595,12 @@
         const badges = document.createElement('span');
         badges.className = 'person__badges';
 
-        const badge = document.createElement('span');
-        badge.className = 'badge badge--' + p.need;
-        badge.textContent = p.need;
-        badges.appendChild(badge);
+        if (p.need) {
+          const badge = document.createElement('span');
+          badge.className = 'badge badge--' + p.need;
+          badge.textContent = p.need;
+          badges.appendChild(badge);
+        }
 
         if (p.late) {
           const late = document.createElement('span');
@@ -618,7 +647,8 @@
       controls.style.alignItems = 'center';
 
       const select = document.createElement('select');
-      ['必要', '不要'].forEach(function (need) {
+      const needs = p.need === 'コメント' ? ['コメント'] : ['必要', '不要'];
+      needs.forEach(function (need) {
         const opt = document.createElement('option');
         opt.value = need;
         opt.textContent = need;
@@ -685,9 +715,10 @@
       meta.className = 'history-item__meta';
       const counts = day.counts || {};
       const updatedLabel = formatUpdatedAt(day.updatedAt);
-      meta.textContent =
-        '必要 ' + (counts['必要'] || 0) +
-        ' / 不要 ' + (counts['不要'] || 0) +
+      meta.textContent = (day.status === 'お休み'
+        ? 'コメント ' + (counts['コメント'] || counts.total || 0)
+        : '必要 ' + (counts['必要'] || 0) +
+          ' / 不要 ' + (counts['不要'] || 0)) +
         (updatedLabel ? ' · 更新 ' + updatedLabel : '');
 
       btn.appendChild(dateEl);
@@ -817,15 +848,21 @@
         openPanel(els.formPanel);
         openPanel(els.listPanel);
         const closed = state.day && state.day.status === 'お休み';
-        if (!closed) {
-          if (date === todayJst()) {
-            setMessage(els.formMessage, '本日の表示に戻しました');
-          } else {
-            setMessage(
-              els.formMessage,
-              formatDateShort(date) + ' を表示中。この日の要否を登録できます'
-            );
-          }
+        if (date === todayJst()) {
+          setMessage(
+            els.formMessage,
+            closed ? '本日の表示に戻しました。コメントは送れます' : '本日の表示に戻しました'
+          );
+        } else if (closed) {
+          setMessage(
+            els.formMessage,
+            formatDateShort(date) + ' を表示中。お休みでもコメントは書けます'
+          );
+        } else {
+          setMessage(
+            els.formMessage,
+            formatDateShort(date) + ' を表示中。この日の要否を登録できます'
+          );
         }
       } else {
         setMessage(els.formMessage, '');
@@ -1134,6 +1171,7 @@
       return 'この端末の編集権限が見つかりません。もう一度送信するか、管理者に依頼してください';
     }
     if (msg.indexOf('name_required') !== -1) return '名前を入力してください';
+    if (msg.indexOf('note_required') !== -1) return 'コメントを入力してください';
     if (msg.indexOf('day_closed') !== -1) return 'この日はお休みです';
     if (msg.indexOf('bad_deadline') !== -1) return '締め切り時刻の形式が正しくありません';
     if (msg.indexOf('Failed to fetch') !== -1) {
@@ -1144,26 +1182,28 @@
 
   els.form.addEventListener('submit', async function (event) {
     event.preventDefault();
-    if (state.day && state.day.status === 'お休み') {
-      setMessage(els.formMessage, 'この日はお休みです', true);
-      return;
-    }
+    const closed = state.day && state.day.status === 'お休み';
 
     const name = els.name.value.trim();
     const note = els.note.value.trim();
     const needInput = els.form.querySelector('input[name="need"]:checked');
-    const need = needInput ? needInput.value : '必要';
+    const need = closed ? 'コメント' : (needInput ? needInput.value : '必要');
 
     if (!name) {
       setMessage(els.formMessage, '名前を入力してください', true);
       return;
     }
+    if (closed && !note) {
+      setMessage(els.formMessage, 'コメントを入力してください', true);
+      return;
+    }
 
+    const editing = Boolean(state.mine);
     els.submit.disabled = true;
-    setMessage(els.formMessage, state.mine ? '変更中…' : '送信中…');
+    setMessage(els.formMessage, editing ? '変更中…' : '送信中…');
     try {
       let data;
-      if (state.mine) {
+      if (editing) {
         data = await api('selfUpdate', {
           id: state.mine.id,
           editToken: state.mine.editToken,
@@ -1181,19 +1221,23 @@
         });
       }
       applyPayload(data);
-      setMessage(els.formMessage, state.mine ? '変更しました' : '登録しました');
+      setMessage(
+        els.formMessage,
+        editing
+          ? (closed ? 'コメントを変更しました' : '変更しました')
+          : (closed ? 'コメントを登録しました' : '登録しました')
+      );
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);
     } finally {
-      if (!(state.day && state.day.status === 'お休み')) {
-        els.submit.disabled = false;
-      }
+      els.submit.disabled = false;
     }
   });
 
   els.cancel.addEventListener('click', async function () {
     if (!state.mine) return;
-    if (!window.confirm('自分の回答を取り消しますか？')) return;
+    const closed = state.day && state.day.status === 'お休み';
+    if (!window.confirm(closed ? '自分のコメントを取り消しますか？' : '自分の回答を取り消しますか？')) return;
     setMessage(els.formMessage, '取り消し中…');
     els.cancel.disabled = true;
     try {

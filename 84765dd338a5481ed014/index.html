@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.9.0" />
+  <link rel="stylesheet" href="styles.css?v=1.10.0" />
 </head>
 <body class="is-booting">
   <div class="atmosphere" aria-hidden="true"></div>
@@ -68,12 +68,13 @@
       </summary>
       <div class="panel-fold__body">
         <p id="edit-hint" class="hint" hidden>この端末で送った内容を変更できます。</p>
+        <p id="closed-comment-hint" class="hint" hidden>お休みの日は要否は送れません。名前とコメントは書けます。</p>
         <form id="need-form" novalidate>
           <label>
             名前
             <input id="name" name="name" type="text" maxlength="40" required autocomplete="nickname" placeholder="山田" />
           </label>
-          <fieldset>
+          <fieldset id="need-fieldset">
             <legend>要否</legend>
             <div class="status-row">
               <label class="choice"><input type="radio" name="need" value="必要" checked /> 必要</label>
@@ -81,7 +82,7 @@
             </div>
           </fieldset>
           <label>
-            ひとこと <span class="optional">任意</span>
+            <span id="note-label-text">ひとこと <span class="optional">任意</span></span>
             <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
           </label>
           <div class="form-actions">
@@ -99,7 +100,7 @@
         <span class="panel-fold__hint">直近7日の開催</span>
       </summary>
       <div class="panel-fold__body">
-        <p class="hint">本日からの7日分です。日付を選ぶとその日に切り替わり、要否の登録もできます。</p>
+        <p class="hint">本日からの7日分です。日付を選ぶとその日に切り替わります。営業日は要否、お休みの日はコメントを書けます。</p>
         <ul id="week-schedule" class="schedule-list"></ul>
         <p id="schedule-empty" class="empty" hidden>予定を読み込めませんでした。</p>
       </div>
@@ -179,8 +180,8 @@
     </footer>
   </main>
 
-  <script src="version.js?v=1.9.0"></script>
-  <script src="config.js?v=1.9.0"></script>
-  <script src="app.js?v=1.9.0"></script>
+  <script src="version.js?v=1.10.0"></script>
+  <script src="config.js?v=1.10.0"></script>
+  <script src="app.js?v=1.10.0"></script>
 </body>
 </html>

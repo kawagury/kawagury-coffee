@@ -11,13 +11,15 @@
  * editToken は一覧には出さない。送信直後のレスポンスと selfUpdate/selfRemove のみで使う。
  * 締切以降の記入も受け付けるが、一覧では late として返す。
  * Days 未登録の日付は status=未設定。管理者が反映するまで営業中／お休みにはならない。
+ * お休みの日は要否は受け付けず、コメント（ひとこと）のみ受け付ける。
  */
 
-var APP_VERSION = '1.5.1'; // version.js と揃える
+var APP_VERSION = '1.10.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
 var NEEDS = ['必要', '不要'];
+var COMMENT_NEED = 'コメント';
 var DAY_STATUSES = ['営業中', 'お休み'];
 var STATUS_UNSET = '未設定';
 var TZ = 'Asia/Tokyo';
@@ -346,7 +348,7 @@ function listEntriesForDate_(date, deadline) {
 }
 
 function countByNeed_(entries) {
-  var counts = { '必要': 0, '不要': 0, total: entries.length };
+  var counts = { '必要': 0, '不要': 0, 'コメント': 0, total: entries.length };
   entries.forEach(function (p) {
     if (counts[p.need] != null) counts[p.need]++;
   });
@@ -392,7 +394,7 @@ function countEntriesByDate_(fromDate, toDate) {
       ? Utilities.formatDate(row[1], TZ, 'yyyy-MM-dd')
       : String(row[1] || '').trim();
     if (!rowDate || rowDate < fromDate || rowDate > toDate) continue;
-    if (!map[rowDate]) map[rowDate] = { '必要': 0, '不要': 0, total: 0 };
+    if (!map[rowDate]) map[rowDate] = { '必要': 0, '不要': 0, 'コメント': 0, total: 0 };
     var need = String(row[4] || '');
     if (map[rowDate][need] != null) map[rowDate][need]++;
     map[rowDate].total++;
@@ -420,7 +422,7 @@ function historyPayload_(params) {
       status: normalizeDayStatus_(values[i][1]),
       updatedAt: dayUpdatedAt_(values[i][2]),
       deadline: normalizeDeadline_(values[i][3], false),
-      counts: countsMap[d] || { '必要': 0, '不要': 0, total: 0 }
+      counts: countsMap[d] || { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
     };
   }
 
@@ -451,15 +453,20 @@ function historyPayload_(params) {
 function addEntry_(params) {
   var date = normalizeDate_(params.date);
   var dayStatus = getDayStatus_(date);
-  if (dayStatus === 'お休み') throw new Error('day_closed');
+  var closed = dayStatus === 'お休み';
 
   var name = String(params.name || '').trim();
   var need = String(params.need || '必要').trim();
   var note = String(params.note || '').trim();
   if (!name) throw new Error('name_required');
-  if (NEEDS.indexOf(need) === -1) need = '必要';
   if (name.length > 40) throw new Error('name_too_long');
   if (note.length > 120) throw new Error('note_too_long');
+  if (closed) {
+    if (!note) throw new Error('note_required');
+    need = COMMENT_NEED;
+  } else if (NEEDS.indexOf(need) === -1) {
+    need = '必要';
+  }
 
   var id = Utilities.getUuid();
   var editToken = Utilities.getUuid();
@@ -513,11 +520,12 @@ function writeEntryFields_(row, params) {
   }
   if (params.need != null) {
     var need = String(params.need).trim();
-    if (NEEDS.indexOf(need) === -1) throw new Error('bad_need');
+    if (NEEDS.indexOf(need) === -1 && need !== COMMENT_NEED) throw new Error('bad_need');
     sheet.getRange(row, 5).setValue(need);
   }
   if (params.note != null) {
     var note = String(params.note).trim();
+    if (params.requireNote && !note) throw new Error('note_required');
     if (note.length > 120) throw new Error('note_too_long');
     sheet.getRange(row, 6).setValue(note);
   }
@@ -538,7 +546,16 @@ function selfUpdateEntry_(params) {
   requireEditToken_(row, params);
 
   var dateStr = entryDateStr_(row);
-  if (getDayStatus_(dateStr) === 'お休み') throw new Error('day_closed');
+  var closed = getDayStatus_(dateStr) === 'お休み';
+  if (closed) {
+    params.need = COMMENT_NEED;
+    params.requireNote = true;
+    if (params.note == null) {
+      params.note = String(ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 6).getValue() || '');
+    }
+  } else if (params.need != null && String(params.need).trim() === COMMENT_NEED) {
+    throw new Error('bad_need');
+  }
 
   writeEntryFields_(row, params);
   var payload = listPayload_(params.date || dateStr);
