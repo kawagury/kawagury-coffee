@@ -28,49 +28,49 @@
 }
 
 body.is-future-day {
-  --bg0: #10161a;
-  --bg1: #182228;
-  --ink: #e7eef0;
-  --ink-rgb: 231, 238, 240;
-  --muted: #a9b8bc;
-  --muted-rgb: 169, 184, 188;
-  --line: rgba(231, 238, 240, 0.14);
-  --accent: #7eb4be;
-  --accent-rgb: 126, 180, 190;
-  --accent-ink: #102024;
-  --panel: rgba(24, 36, 42, 0.76);
-  --panel-quiet: rgba(16, 24, 28, 0.58);
-  --field: rgba(8, 16, 18, 0.58);
-  --card: rgba(22, 34, 40, 0.96);
-  --scrim: rgba(6, 12, 14, 0.74);
-  --pull: rgba(16, 24, 28, 0.9);
-  --glow: rgba(62, 110, 122, 0.38);
-  --grad1: #152026;
-  --grad2: #0d1316;
-  --grad3: #142028;
+  --bg0: #0c1824;
+  --bg1: #143044;
+  --ink: #e8f6fa;
+  --ink-rgb: 232, 246, 250;
+  --muted: #9ec4d0;
+  --muted-rgb: 158, 196, 208;
+  --line: rgba(232, 246, 250, 0.14);
+  --accent: #4ec8dc;
+  --accent-rgb: 78, 200, 220;
+  --accent-ink: #062028;
+  --panel: rgba(16, 40, 54, 0.78);
+  --panel-quiet: rgba(10, 28, 40, 0.6);
+  --field: rgba(6, 20, 30, 0.6);
+  --card: rgba(14, 36, 50, 0.96);
+  --scrim: rgba(4, 14, 22, 0.76);
+  --pull: rgba(10, 28, 40, 0.92);
+  --glow: rgba(36, 140, 170, 0.42);
+  --grad1: #123044;
+  --grad2: #08141e;
+  --grad3: #0e2434;
 }
 
 body.is-past-day {
-  --bg0: #141820;
-  --bg1: #1c2230;
-  --ink: #e6eaf0;
-  --ink-rgb: 230, 234, 240;
-  --muted: #a8b0bc;
-  --muted-rgb: 168, 176, 188;
-  --line: rgba(230, 234, 240, 0.14);
-  --accent: #9aabc0;
-  --accent-rgb: 154, 171, 192;
-  --accent-ink: #121820;
-  --panel: rgba(28, 34, 46, 0.76);
-  --panel-quiet: rgba(18, 22, 32, 0.58);
-  --field: rgba(10, 14, 20, 0.58);
-  --card: rgba(24, 30, 42, 0.96);
-  --scrim: rgba(8, 10, 16, 0.74);
-  --pull: rgba(18, 22, 32, 0.9);
-  --glow: rgba(70, 86, 112, 0.38);
-  --grad1: #1a2030;
-  --grad2: #10141c;
-  --grad3: #161c28;
+  --bg0: #1a1218;
+  --bg1: #2a1c28;
+  --ink: #f4eaf0;
+  --ink-rgb: 244, 234, 240;
+  --muted: #c4adc0;
+  --muted-rgb: 196, 173, 192;
+  --line: rgba(244, 234, 240, 0.14);
+  --accent: #d4a3c4;
+  --accent-rgb: 212, 163, 196;
+  --accent-ink: #22141e;
+  --panel: rgba(42, 28, 40, 0.78);
+  --panel-quiet: rgba(26, 18, 24, 0.6);
+  --field: rgba(18, 10, 16, 0.6);
+  --card: rgba(38, 24, 36, 0.96);
+  --scrim: rgba(12, 8, 12, 0.76);
+  --pull: rgba(26, 18, 24, 0.92);
+  --glow: rgba(140, 72, 120, 0.38);
+  --grad1: #2a1a28;
+  --grad2: #120e14;
+  --grad3: #221828;
 }
 
 *,
