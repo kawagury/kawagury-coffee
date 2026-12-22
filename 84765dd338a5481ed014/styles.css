@@ -58,6 +58,32 @@ body.is-booting {
   display: none;
 }
 
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.12em;
+}
+
+.icon--empty {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--accent);
+}
+
 .boot-loading__card {
   width: min(100%, 20rem);
   padding: 1.35rem 1.25rem 1.2rem;
@@ -372,7 +398,7 @@ body.is-booting {
 
 .panel-fold__summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin: 0;
@@ -404,7 +430,16 @@ body.is-booting {
 }
 
 .panel-fold__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   color: var(--ink);
+}
+
+.panel-fold__title .icon {
+  color: var(--accent);
+  width: 1.05em;
+  height: 1.05em;
 }
 
 .panel-fold__hint,
@@ -449,6 +484,12 @@ label {
   min-width: 0;
   font-size: 0.88rem;
   color: var(--muted);
+}
+
+#note-label-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .optional {
@@ -658,12 +699,20 @@ button:disabled {
 }
 
 .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
   align-self: start;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
   border: 1px solid var(--line);
+}
+
+.badge .icon {
+  width: 0.92em;
+  height: 0.92em;
 }
 
 .badge--必要 {
@@ -771,6 +820,9 @@ button:disabled {
 }
 
 .schedule-item__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -872,8 +924,15 @@ button:disabled {
 }
 
 .empty {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   margin: 0;
   color: var(--muted);
+}
+
+.empty[hidden] {
+  display: none;
 }
 
 details summary {

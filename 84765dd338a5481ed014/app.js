@@ -338,6 +338,36 @@
     el.classList.toggle('is-error', Boolean(isError));
   }
 
+  function iconEl(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#icon-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function setLabeledText(el, icon, text) {
+    if (!el) return;
+    el.textContent = '';
+    if (icon) el.appendChild(iconEl(icon));
+    el.appendChild(document.createTextNode(text));
+  }
+
+  function statusIconName(status) {
+    if (status === '営業中') return 'cup';
+    if (status === 'お休み') return 'moon';
+    return 'dot';
+  }
+
+  function needIconName(need) {
+    if (need === '必要') return 'cup';
+    if (need === '不要') return 'cup-empty';
+    if (need === 'コメント') return 'bubble';
+    return 'dot';
+  }
+
   function isConfigured() {
     return apiUrl && !apiUrl.includes('YOUR_DEPLOYMENT_ID');
   }
@@ -396,7 +426,7 @@
     const isToday = state.day && state.day.date === todayJst();
 
     if (els.formHeading) {
-      els.formHeading.textContent = closed ? 'コメント' : '要否';
+      setLabeledText(els.formHeading, closed ? 'bubble' : 'cup', closed ? 'コメント' : '要否');
     }
     if (els.formSummaryHint) {
       if (closed) {
@@ -413,9 +443,17 @@
     if (els.closedCommentHint) els.closedCommentHint.hidden = !closed;
     if (els.needFieldset) els.needFieldset.hidden = Boolean(closed);
     if (els.noteLabelText) {
-      els.noteLabelText.innerHTML = closed
-        ? 'コメント'
-        : 'ひとこと <span class="optional">任意</span>';
+      els.noteLabelText.textContent = '';
+      els.noteLabelText.appendChild(iconEl('bubble'));
+      if (closed) {
+        els.noteLabelText.appendChild(document.createTextNode('コメント'));
+      } else {
+        els.noteLabelText.appendChild(document.createTextNode('ひとこと '));
+        const optional = document.createElement('span');
+        optional.className = 'optional';
+        optional.textContent = '任意';
+        els.noteLabelText.appendChild(optional);
+      }
     }
     if (els.note) {
       els.note.placeholder = closed ? 'ひとことどうぞ' : '少し多めに';
@@ -506,7 +544,11 @@
     }
 
     if (els.listHeading) {
-      els.listHeading.textContent = isToday ? '一覧' : formatDateShort(day.date) + 'の一覧';
+      setLabeledText(
+        els.listHeading,
+        'list',
+        isToday ? '一覧' : formatDateShort(day.date) + 'の一覧'
+      );
     }
 
     document.title = (day.title || 'お昼のドリップ') + ' · ' + formatDateJa(day.date);
@@ -598,14 +640,16 @@
         if (p.need) {
           const badge = document.createElement('span');
           badge.className = 'badge badge--' + p.need;
-          badge.textContent = p.need;
+          badge.appendChild(iconEl(needIconName(p.need)));
+          badge.appendChild(document.createTextNode(p.need));
           badges.appendChild(badge);
         }
 
         if (p.late) {
           const late = document.createElement('span');
           late.className = 'badge badge--late';
-          late.textContent = '遅れ';
+          late.appendChild(iconEl('clock'));
+          late.appendChild(document.createTextNode('遅れ'));
           badges.appendChild(late);
         }
 
@@ -811,7 +855,8 @@
       const statusEl = document.createElement('span');
       const status = day.status || '未設定';
       statusEl.className = 'schedule-item__status schedule-item__status--' + status;
-      statusEl.textContent = status;
+      statusEl.appendChild(iconEl(statusIconName(status)));
+      statusEl.appendChild(document.createTextNode(status));
 
       const meta = document.createElement('span');
       meta.className = 'schedule-item__meta';
