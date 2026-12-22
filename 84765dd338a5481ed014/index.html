@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.11.1" />
+  <link rel="stylesheet" href="styles.css?v=1.12.0" />
 </head>
 <body class="is-booting">
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -54,6 +54,11 @@
     </symbol>
     <symbol id="icon-dot" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="3.1"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="6.2" y="10.4" width="11.6" height="8.4" rx="1.8"/>
+      <path d="M8.6 10.4V8.2a3.4 3.4 0 0 1 6.8 0v2.2"/>
+      <circle cx="12" cy="14.5" r="1.05"/>
     </symbol>
   </svg>
   <div class="atmosphere" aria-hidden="true"></div>
@@ -98,155 +103,174 @@
       <p id="day-subtitle" class="lede"></p>
     </header>
 
-    <details class="panel panel-fold" id="form-panel">
-      <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="form-heading">
+    <div class="tabs" role="tablist" aria-label="画面切替">
+      <button type="button" class="tab is-active" role="tab" id="tab-form" data-tab="form" aria-controls="form-panel" aria-selected="true">
+        <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg>
+        <span>要否</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-schedule" data-tab="schedule" aria-controls="schedule-panel" aria-selected="false" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>
+        <span>予定</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-list" data-tab="list" aria-controls="list-panel" aria-selected="false" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg>
+        <span>一覧</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-past" data-tab="past" aria-controls="past-panel" aria-selected="false" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+        <span>過去</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-admin" data-tab="admin" aria-controls="organizer" aria-selected="false" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#icon-lock"/></svg>
+        <span>管理</span>
+      </button>
+    </div>
+
+    <section class="panel tab-panel" id="form-panel" data-tab="form" role="tabpanel" aria-labelledby="tab-form">
+      <div class="panel__head">
+        <h2 class="panel-fold__title" id="form-heading">
           <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg>
           要否
-        </span>
-        <span class="panel-fold__hint" id="form-summary-hint">名前と要否を送る</span>
-      </summary>
-      <div class="panel-fold__body">
-        <p id="edit-hint" class="hint" hidden>この端末で送った内容を変更できます。</p>
-        <p id="closed-comment-hint" class="hint" hidden>お休みの日は要否は送れません。名前とコメントは書けます。</p>
-        <p id="past-comment-hint" class="hint" hidden>過去の日は記録の変更や削除はできません。コメントの追記はできます。</p>
-        <form id="need-form" novalidate>
-          <label>
-            名前
-            <input id="name" name="name" type="text" maxlength="40" required autocomplete="nickname" placeholder="山田" />
-          </label>
-          <fieldset id="need-fieldset">
-            <legend>要否</legend>
-            <div class="status-row">
-              <label class="choice"><input type="radio" name="need" value="必要" checked /> <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg> 必要</label>
-              <label class="choice"><input type="radio" name="need" value="不要" /> <svg class="icon" aria-hidden="true"><use href="#icon-cup-empty"/></svg> 不要</label>
-            </div>
-          </fieldset>
-          <label>
-            <span id="note-label-text"><svg class="icon" aria-hidden="true"><use href="#icon-bubble"/></svg> ひとこと <span class="optional">任意</span></span>
-            <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
-          </label>
-          <div class="form-actions">
-            <button type="submit" id="submit-btn">送信する</button>
-            <button type="button" id="cancel-btn" class="ghost-btn" hidden>取り消す</button>
-          </div>
-          <p id="form-message" class="message" role="status" aria-live="polite"></p>
-        </form>
+        </h2>
+        <p class="panel-fold__hint" id="form-summary-hint">名前と要否を送る</p>
       </div>
-    </details>
+      <p id="edit-hint" class="hint" hidden>この端末で送った内容を変更できます。</p>
+      <p id="closed-comment-hint" class="hint" hidden>お休みの日は要否は送れません。名前とコメントは書けます。</p>
+      <p id="past-comment-hint" class="hint" hidden>過去の日は記録の変更や削除はできません。コメントの追記はできます。</p>
+      <form id="need-form" novalidate>
+        <label>
+          名前
+          <input id="name" name="name" type="text" maxlength="40" required autocomplete="nickname" placeholder="山田" />
+        </label>
+        <fieldset id="need-fieldset">
+          <legend>要否</legend>
+          <div class="status-row">
+            <label class="choice"><input type="radio" name="need" value="必要" checked /> <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg> 必要</label>
+            <label class="choice"><input type="radio" name="need" value="不要" /> <svg class="icon" aria-hidden="true"><use href="#icon-cup-empty"/></svg> 不要</label>
+          </div>
+        </fieldset>
+        <label>
+          <span id="note-label-text"><svg class="icon" aria-hidden="true"><use href="#icon-bubble"/></svg> ひとこと <span class="optional">任意</span></span>
+          <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" id="submit-btn">送信する</button>
+          <button type="button" id="cancel-btn" class="ghost-btn" hidden>取り消す</button>
+        </div>
+        <p id="form-message" class="message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
 
-    <details class="panel panel-fold" id="schedule-panel">
-      <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="schedule-heading">
+    <section class="panel tab-panel" id="schedule-panel" data-tab="schedule" role="tabpanel" aria-labelledby="tab-schedule" hidden>
+      <div class="panel__head">
+        <h2 class="panel-fold__title" id="schedule-heading">
           <svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>
           予定
-        </span>
-        <span class="panel-fold__hint">直近7日の開催</span>
-      </summary>
-      <div class="panel-fold__body">
-        <p class="hint">本日からの7日分です。日付を選ぶとその日に切り替わります。営業日は要否、お休みの日はコメントを書けます。</p>
-        <ul id="week-schedule" class="schedule-list"></ul>
-        <p id="schedule-empty" class="empty" hidden>予定を読み込めませんでした。</p>
+        </h2>
+        <p class="panel-fold__hint">直近7日の開催</p>
       </div>
-    </details>
+      <p class="hint">本日からの7日分です。日付を選ぶとその日に切り替わります。営業日は要否、お休みの日はコメントを書けます。</p>
+      <ul id="week-schedule" class="schedule-list"></ul>
+      <p id="schedule-empty" class="empty" hidden>予定を読み込めませんでした。</p>
+    </section>
 
-    <details class="panel panel-fold" id="list-panel">
-      <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="list-heading">
+    <section class="panel tab-panel" id="list-panel" data-tab="list" role="tabpanel" aria-labelledby="tab-list" hidden>
+      <div class="panel__head">
+        <h2 class="panel-fold__title" id="list-heading">
           <svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg>
           一覧
-        </span>
-        <span class="panel-fold__hint" id="counts"></span>
-      </summary>
-      <div class="panel-fold__body">
-        <ul id="entry-list" class="people"></ul>
-        <p id="list-empty" class="empty" hidden>
-          <svg class="icon icon--empty" aria-hidden="true"><use href="#icon-cup-empty"/></svg>
-          まだ誰も書いていません。
-        </p>
+        </h2>
+        <p class="panel-fold__hint" id="counts"></p>
       </div>
-    </details>
+      <ul id="entry-list" class="people"></ul>
+      <p id="list-empty" class="empty" hidden>
+        <svg class="icon icon--empty" aria-hidden="true"><use href="#icon-cup-empty"/></svg>
+        まだ誰も書いていません。
+      </p>
+    </section>
 
-    <details class="panel panel-fold" id="past-panel">
-      <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="past-heading">
+    <section class="panel tab-panel" id="past-panel" data-tab="past" role="tabpanel" aria-labelledby="tab-past" hidden>
+      <div class="panel__head">
+        <h2 class="panel-fold__title" id="past-heading">
           <svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>
           過去
-        </span>
-        <span class="panel-fold__hint">直近7日の記録</span>
-      </summary>
-      <div class="panel-fold__body">
-        <p class="hint">昨日から7日分です。日付を選ぶとその日の記録を見られます。変更や削除はできず、コメントの追記ができます。</p>
-        <ul id="past-list" class="schedule-list"></ul>
-        <p id="past-empty" class="empty" hidden>過去の記録を読み込めませんでした。</p>
+        </h2>
+        <p class="panel-fold__hint">直近7日の記録</p>
       </div>
-    </details>
+      <p class="hint">昨日から7日分です。日付を選ぶとその日の記録を見られます。変更や削除はできず、コメントの追記ができます。</p>
+      <ul id="past-list" class="schedule-list"></ul>
+      <p id="past-empty" class="empty" hidden>過去の記録を読み込めませんでした。</p>
+    </section>
+
+    <section class="panel tab-panel org-panel" id="organizer" data-tab="admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+      <div class="panel__head">
+        <h2 class="panel-fold__title" id="org-heading">
+          <svg class="icon" aria-hidden="true"><use href="#icon-lock"/></svg>
+          管理
+        </h2>
+      </div>
+      <p class="hint">PIN で、表示中の日の営業／お休みと一覧の修正ができます。</p>
+      <label>
+        PIN
+        <input id="org-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" />
+      </label>
+
+      <div class="day-admin">
+        <label>
+          日付
+          <span class="field-shell">
+            <input id="org-date" type="date" />
+          </span>
+        </label>
+        <fieldset>
+          <legend>開催</legend>
+          <p class="hint">未設定の日は、ここで反映するまで「未設定」のままです。</p>
+          <div class="status-row">
+            <label class="choice"><input type="radio" name="day-status" value="営業中" /> 営業中</label>
+            <label class="choice"><input type="radio" name="day-status" value="お休み" /> お休み</label>
+          </div>
+        </fieldset>
+        <label>
+          締め切り時刻
+          <span class="field-shell">
+            <input id="org-deadline" type="time" value="12:50" step="60" />
+          </span>
+        </label>
+        <p class="hint">締切後も書けますが、一覧に「遅れ」と出ます。未設定時の既定は 12:50 です。</p>
+        <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
+      </div>
+
+      <div class="history-admin">
+        <h3 class="subhead">直近の履歴</h3>
+        <p class="hint">PIN 入力後に表示されます。日付を選ぶとその日に切り替わります。</p>
+        <ul id="org-history" class="history-list" hidden></ul>
+        <p id="org-history-empty" class="empty" hidden>履歴はまだありません。</p>
+      </div>
+
+      <div class="pin-admin">
+        <h3 class="subhead">PIN の変更</h3>
+        <label>
+          新しい PIN（4〜32文字・英数字）
+          <input id="org-new-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
+        </label>
+        <label>
+          新しい PIN（確認）
+          <input id="org-new-pin-confirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
+        </label>
+        <button type="button" id="org-change-pin" class="secondary-btn">PIN を変更</button>
+      </div>
+
+      <div id="org-actions" class="org-actions" hidden></div>
+      <p id="org-message" class="message" role="status" aria-live="polite"></p>
+    </section>
 
     <footer class="site-footer">
-      <details id="organizer" class="org-quiet">
-        <summary id="org-heading" aria-label="設定">···</summary>
-        <div class="org-panel">
-          <p class="hint">PIN で、表示中の日の営業／お休みと一覧の修正ができます。</p>
-          <label>
-            PIN
-            <input id="org-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" />
-          </label>
-
-          <div class="day-admin">
-            <label>
-              日付
-              <span class="field-shell">
-                <input id="org-date" type="date" />
-              </span>
-            </label>
-            <fieldset>
-              <legend>開催</legend>
-              <p class="hint">未設定の日は、ここで反映するまで「未設定」のままです。</p>
-              <div class="status-row">
-                <label class="choice"><input type="radio" name="day-status" value="営業中" /> 営業中</label>
-                <label class="choice"><input type="radio" name="day-status" value="お休み" /> お休み</label>
-              </div>
-            </fieldset>
-            <label>
-              締め切り時刻
-              <span class="field-shell">
-                <input id="org-deadline" type="time" value="12:50" step="60" />
-              </span>
-            </label>
-            <p class="hint">締切後も書けますが、一覧に「遅れ」と出ます。未設定時の既定は 12:50 です。</p>
-            <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
-          </div>
-
-          <div class="history-admin">
-            <h3 class="subhead">直近の履歴</h3>
-            <p class="hint">PIN 入力後に表示されます。日付を選ぶとその日に切り替わります。</p>
-            <ul id="org-history" class="history-list" hidden></ul>
-            <p id="org-history-empty" class="empty" hidden>履歴はまだありません。</p>
-          </div>
-
-          <div class="pin-admin">
-            <h3 class="subhead">PIN の変更</h3>
-            <label>
-              新しい PIN（4〜32文字・英数字）
-              <input id="org-new-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
-            </label>
-            <label>
-              新しい PIN（確認）
-              <input id="org-new-pin-confirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="32" />
-            </label>
-            <button type="button" id="org-change-pin" class="secondary-btn">PIN を変更</button>
-          </div>
-
-          <div id="org-actions" class="org-actions" hidden></div>
-          <p id="org-message" class="message" role="status" aria-live="polite"></p>
-        </div>
-      </details>
       <p id="app-version">v—</p>
     </footer>
   </main>
 
-  <script src="version.js?v=1.11.1"></script>
-  <script src="config.js?v=1.11.1"></script>
-  <script src="app.js?v=1.11.1"></script>
+  <script src="version.js?v=1.12.0"></script>
+  <script src="config.js?v=1.12.0"></script>
+  <script src="app.js?v=1.12.0"></script>
 </body>
 </html>
