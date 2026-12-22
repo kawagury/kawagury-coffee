@@ -12,9 +12,10 @@
  * 締切以降の記入も受け付けるが、一覧では late として返す。
  * Days 未登録の日付は status=未設定。管理者が反映するまで営業中／お休みにはならない。
  * お休みの日は要否は受け付けず、コメント（ひとこと）のみ受け付ける。
+ * 過去日は要否の変更・削除を受け付けず、コメントの追記のみ受け付ける。
  */
 
-var APP_VERSION = '1.10.0'; // version.js と揃える
+var APP_VERSION = '1.11.0'; // version.js と揃える
 var SHEET_CONFIG = 'Config';
 var SHEET_DAYS = 'Days';
 var SHEET_ENTRIES = 'Entries';
@@ -450,10 +451,16 @@ function historyPayload_(params) {
   };
 }
 
+function isPastDate_(date) {
+  return date < todayJst_();
+}
+
 function addEntry_(params) {
   var date = normalizeDate_(params.date);
   var dayStatus = getDayStatus_(date);
   var closed = dayStatus === 'お休み';
+  var past = isPastDate_(date);
+  var commentOnly = closed || past;
 
   var name = String(params.name || '').trim();
   var need = String(params.need || '必要').trim();
@@ -461,7 +468,7 @@ function addEntry_(params) {
   if (!name) throw new Error('name_required');
   if (name.length > 40) throw new Error('name_too_long');
   if (note.length > 120) throw new Error('note_too_long');
-  if (closed) {
+  if (commentOnly) {
     if (!note) throw new Error('note_required');
     need = COMMENT_NEED;
   } else if (NEEDS.indexOf(need) === -1) {
@@ -546,6 +553,7 @@ function selfUpdateEntry_(params) {
   requireEditToken_(row, params);
 
   var dateStr = entryDateStr_(row);
+  if (isPastDate_(dateStr)) throw new Error('past_locked');
   var closed = getDayStatus_(dateStr) === 'お休み';
   if (closed) {
     params.need = COMMENT_NEED;
@@ -578,6 +586,7 @@ function selfRemoveEntry_(params) {
   requireEditToken_(row, params);
 
   var dateStr = entryDateStr_(row);
+  if (isPastDate_(dateStr)) throw new Error('past_locked');
   ss_().getSheetByName(SHEET_ENTRIES).getRange(row, 7).setValue(0);
   return listPayload_(params.date || dateStr);
 }

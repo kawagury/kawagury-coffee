@@ -5,6 +5,7 @@
   const STATUS_SEEN_KEY = STORAGE_PREFIX + 'status-seen';
   const HISTORY_DAYS = 60;
   const SCHEDULE_DAYS = 7;
+  const PAST_DAYS = 7;
   const DEFAULT_DEADLINE = '12:50';
 
   const els = {
@@ -25,6 +26,7 @@
     formSummaryHint: document.getElementById('form-summary-hint'),
     editHint: document.getElementById('edit-hint'),
     closedCommentHint: document.getElementById('closed-comment-hint'),
+    pastCommentHint: document.getElementById('past-comment-hint'),
     needFieldset: document.getElementById('need-fieldset'),
     noteLabelText: document.getElementById('note-label-text'),
     form: document.getElementById('need-form'),
@@ -41,6 +43,9 @@
     schedulePanel: document.getElementById('schedule-panel'),
     schedule: document.getElementById('week-schedule'),
     scheduleEmpty: document.getElementById('schedule-empty'),
+    pastPanel: document.getElementById('past-panel'),
+    pastList: document.getElementById('past-list'),
+    pastEmpty: document.getElementById('past-empty'),
     organizer: document.getElementById('organizer'),
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
@@ -73,7 +78,8 @@
     apiVersion: null,
     history: [],
     historyLoadedForPin: '',
-    schedule: []
+    schedule: [],
+    past: []
   };
   const appVersion = String(window.APP_VERSION || '0.0.0');
   let historyTimer = null;
@@ -82,7 +88,7 @@
   let lastResumeRefreshAt = 0;
   let statusModalOpen = false;
   let dateFlashTimer = null;
-  const BOOT_TOTAL = 1 + SCHEDULE_DAYS;
+  const BOOT_TOTAL = 1 + SCHEDULE_DAYS + PAST_DAYS;
   let bootActive = true;
   let bootCompleted = 0;
 
@@ -184,6 +190,29 @@
       dates.push(shiftDateIso(start, i));
     }
     return dates;
+  }
+
+  function pastDatesBeforeToday() {
+    const start = todayJst();
+    const dates = [];
+    for (let i = 1; i <= PAST_DAYS; i++) {
+      dates.push(shiftDateIso(start, -i));
+    }
+    return dates;
+  }
+
+  function isPastDate(date) {
+    return Boolean(date) && date < todayJst();
+  }
+
+  function isCommentOnlyDay(day) {
+    return Boolean(day) && (day.status === 'お休み' || isPastDate(day.date));
+  }
+
+  function displaySubtitle(day) {
+    const raw = String((day && day.subtitle) || '').trim();
+    if (!day || day.date === todayJst() || !raw) return raw;
+    return raw.replace(/本日の/g, 'この日の').replace(/本日は/g, 'この日は');
   }
 
   function formatUpdatedAt(iso) {
@@ -421,15 +450,19 @@
   }
 
   function renderFormMode() {
-    const editing = Boolean(state.mine);
+    const past = state.day && isPastDate(state.day.date);
+    const editing = Boolean(state.mine) && !past;
     const closed = state.day && state.day.status === 'お休み';
+    const commentOnly = isCommentOnlyDay(state.day);
     const isToday = state.day && state.day.date === todayJst();
 
     if (els.formHeading) {
-      setLabeledText(els.formHeading, closed ? 'bubble' : 'cup', closed ? 'コメント' : '要否');
+      setLabeledText(els.formHeading, commentOnly ? 'bubble' : 'cup', commentOnly ? 'コメント' : '要否');
     }
     if (els.formSummaryHint) {
-      if (closed) {
+      if (past) {
+        els.formSummaryHint.textContent = '過去の日はコメント追記可';
+      } else if (closed) {
         els.formSummaryHint.textContent = editing ? '自分のコメントを変更' : 'お休みでもコメント可';
       } else if (editing) {
         els.formSummaryHint.textContent = '自分の回答を変更';
@@ -440,12 +473,13 @@
       }
     }
     els.editHint.hidden = !editing;
-    if (els.closedCommentHint) els.closedCommentHint.hidden = !closed;
-    if (els.needFieldset) els.needFieldset.hidden = Boolean(closed);
+    if (els.closedCommentHint) els.closedCommentHint.hidden = past || !closed;
+    if (els.pastCommentHint) els.pastCommentHint.hidden = !past;
+    if (els.needFieldset) els.needFieldset.hidden = Boolean(commentOnly);
     if (els.noteLabelText) {
       els.noteLabelText.textContent = '';
       els.noteLabelText.appendChild(iconEl('bubble'));
-      if (closed) {
+      if (commentOnly) {
         els.noteLabelText.appendChild(document.createTextNode('コメント'));
       } else {
         els.noteLabelText.appendChild(document.createTextNode('ひとこと '));
@@ -456,12 +490,12 @@
       }
     }
     if (els.note) {
-      els.note.placeholder = closed ? 'ひとことどうぞ' : '少し多めに';
+      els.note.placeholder = commentOnly ? 'ひとことどうぞ' : '少し多めに';
     }
     els.cancel.hidden = !editing;
     els.submit.textContent = editing
       ? (closed ? 'コメントを変更' : '変更する')
-      : (closed ? 'コメントを送る' : '送信する');
+      : (commentOnly ? 'コメントを送る' : '送信する');
 
     if (editing) {
       els.name.value = state.mine.name || '';
@@ -477,7 +511,7 @@
     els.cancel.disabled = false;
     Array.prototype.forEach.call(els.form.elements, function (el) {
       if (el === els.submit || el === els.cancel) return;
-      if (closed && (el.name === 'need' || (el.closest && el.closest('#need-fieldset')))) {
+      if (commentOnly && (el.name === 'need' || (el.closest && el.closest('#need-fieldset')))) {
         el.disabled = true;
         return;
       }
@@ -495,6 +529,11 @@
       return;
     }
     els.viewNote.hidden = false;
+    if (isPastDate(day.date)) {
+      els.viewNote.textContent =
+        formatDateShort(day.date) + ' を表示中。変更はできず、コメントの追記ができます';
+      return;
+    }
     els.viewNote.textContent = day.status === 'お休み'
       ? formatDateShort(day.date) + ' を表示中。お休みでもコメントは書けます'
       : formatDateShort(day.date) + ' を表示中。この日の要否も登録できます';
@@ -522,10 +561,19 @@
     const pastDeadline = isPastDeadline(day);
     els.title.textContent = day.title || 'お昼のドリップ';
     els.date.textContent = formatDateJa(day.date);
-    els.subtitle.textContent = day.subtitle || '';
+    els.subtitle.textContent = displaySubtitle(day);
     els.status.hidden = false;
     els.status.textContent = day.status;
     els.status.className = 'day-status day-status--' + day.status;
+    document.body.classList.toggle('is-future-day', day.date > todayJst());
+    document.body.classList.toggle('is-past-day', isPastDate(day.date));
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute(
+        'content',
+        isPastDate(day.date) ? '#141820' : (day.date > todayJst() ? '#10161a' : '#1c1410')
+      );
+    }
     updateViewNote(day);
 
     if (els.deadline) {
@@ -572,9 +620,14 @@
       msg.indexOf('取消') !== -1 ||
       msg.indexOf('最新') !== -1 ||
       msg.indexOf('表示中') !== -1 ||
-      msg.indexOf('戻しました') !== -1;
+      msg.indexOf('戻しました') !== -1 ||
+      msg.indexOf('追記') !== -1;
 
-    if (day.status === 'お休み') {
+    if (isPastDate(day.date)) {
+      if (!keepActionMsg) {
+        setMessage(els.formMessage, '過去の日です。コメントの追記はできます');
+      }
+    } else if (day.status === 'お休み') {
       if (!keepActionMsg) {
         setMessage(els.formMessage, 'お休みの日です。コメントは送れます');
       }
@@ -592,7 +645,8 @@
     } else if (!keepActionMsg &&
                (msg.indexOf('お休み') !== -1 ||
                 msg.indexOf('締切') !== -1 ||
-                msg.indexOf('未設定') !== -1)) {
+                msg.indexOf('未設定') !== -1 ||
+                msg.indexOf('過去') !== -1)) {
       setMessage(els.formMessage, '');
     }
   }
@@ -605,6 +659,13 @@
     const closed = state.day && state.day.status === 'お休み';
     if (closed) {
       els.counts.textContent = 'コメント ' + (counts['コメント'] || counts.total || 0);
+      return;
+    }
+    if (state.day && isPastDate(state.day.date) && (counts['コメント'] || 0) > 0) {
+      els.counts.textContent =
+        '必要 ' + (counts['必要'] || 0) +
+        ' / 不要 ' + (counts['不要'] || 0) +
+        ' / コメント ' + (counts['コメント'] || 0);
       return;
     }
     els.counts.textContent =
@@ -898,6 +959,11 @@
             els.formMessage,
             closed ? '本日の表示に戻しました。コメントは送れます' : '本日の表示に戻しました'
           );
+        } else if (isPastDate(date)) {
+          setMessage(
+            els.formMessage,
+            formatDateShort(date) + ' を表示中。変更はできず、コメントの追記ができます'
+          );
         } else if (closed) {
           setMessage(
             els.formMessage,
@@ -913,6 +979,7 @@
         setMessage(els.formMessage, '');
       }
       renderSchedule(state.schedule);
+      renderPast(state.past);
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);
     }
@@ -969,10 +1036,123 @@
     }
   }
 
+  function pastCountsLabel(day) {
+    const counts = (day && day.counts) || {};
+    if (day && day.status === 'お休み') {
+      return 'コメント ' + (counts['コメント'] || counts.total || 0);
+    }
+    let label =
+      '必要 ' + (counts['必要'] || 0) +
+      ' / 不要 ' + (counts['不要'] || 0);
+    if ((counts['コメント'] || 0) > 0) {
+      label += ' / コメント ' + counts['コメント'];
+    }
+    return label;
+  }
+
+  function renderPast(items) {
+    if (!els.pastList) return;
+    const list = items || [];
+    state.past = list;
+    els.pastList.innerHTML = '';
+    if (els.pastEmpty) els.pastEmpty.hidden = list.length > 0;
+    const current = state.day && state.day.date;
+
+    list.forEach(function (day) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'schedule-item' + (day.date === current ? ' is-current' : '');
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'schedule-item__date';
+      dateEl.textContent = formatDateShort(day.date);
+
+      const statusEl = document.createElement('span');
+      const status = day.status || '未設定';
+      statusEl.className = 'schedule-item__status schedule-item__status--' + status;
+      statusEl.appendChild(iconEl(statusIconName(status)));
+      statusEl.appendChild(document.createTextNode(status));
+
+      const meta = document.createElement('span');
+      meta.className = 'schedule-item__meta';
+      meta.textContent = pastCountsLabel(day);
+
+      btn.appendChild(dateEl);
+      btn.appendChild(statusEl);
+      btn.appendChild(meta);
+      btn.addEventListener('click', function () {
+        loadScheduleDate(day.date);
+      });
+      li.appendChild(btn);
+      els.pastList.appendChild(li);
+    });
+  }
+
+  async function loadPastWeek(options) {
+    const opts = options || {};
+    if (!els.pastList) return;
+    const dates = pastDatesBeforeToday();
+    let loaded = 0;
+
+    function markPastItem() {
+      loaded += 1;
+      if (opts.onItem) opts.onItem(loaded, dates.length);
+    }
+
+    if (!isConfigured()) {
+      const demo = dates.map(function (date) {
+        markPastItem();
+        return {
+          date: date,
+          status: '未設定',
+          counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+        };
+      });
+      renderPast(demo);
+      return;
+    }
+
+    try {
+      const results = await Promise.all(dates.map(function (date) {
+        return api('list', { date: date }).then(function (data) {
+          if (!data || !data.ok || !data.day) {
+            return {
+              date: date,
+              status: '未設定',
+              counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+            };
+          }
+          return {
+            date: data.day.date,
+            status: data.day.status || '未設定',
+            counts: data.counts || { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+          };
+        }).catch(function () {
+          return {
+            date: date,
+            status: '未設定',
+            counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+          };
+        }).then(function (item) {
+          markPastItem();
+          return item;
+        });
+      }));
+      renderPast(results);
+    } catch (err) {
+      if (els.pastEmpty) {
+        els.pastList.innerHTML = '';
+        els.pastEmpty.hidden = false;
+      }
+    }
+  }
+
   function scheduleWeekLoad() {
     if (scheduleTimer) window.clearTimeout(scheduleTimer);
     scheduleTimer = window.setTimeout(function () {
       loadWeekSchedule();
+      loadPastWeek();
     }, 200);
   }
 
@@ -985,7 +1165,9 @@
     if (data.version) state.apiVersion = String(data.version);
     renderVersion();
 
-    if (data.editToken && data.id) {
+    if (state.day && isPastDate(state.day.date)) {
+      state.mine = null;
+    } else if (data.editToken && data.id) {
       state.mine = {
         id: data.id,
         editToken: data.editToken,
@@ -1007,6 +1189,9 @@
     maybeShowStatusModal(state.day);
     if (state.schedule && state.schedule.length) {
       renderSchedule(state.schedule);
+    }
+    if (state.past && state.past.length) {
+      renderPast(state.past);
     }
   }
 
@@ -1218,6 +1403,7 @@
     if (msg.indexOf('name_required') !== -1) return '名前を入力してください';
     if (msg.indexOf('note_required') !== -1) return 'コメントを入力してください';
     if (msg.indexOf('day_closed') !== -1) return 'この日はお休みです';
+    if (msg.indexOf('past_locked') !== -1) return '過去の日は変更や削除はできません';
     if (msg.indexOf('bad_deadline') !== -1) return '締め切り時刻の形式が正しくありません';
     if (msg.indexOf('Failed to fetch') !== -1) {
       return '通信に失敗しました。API_URL とデプロイ設定を確認してください';
@@ -1227,23 +1413,25 @@
 
   els.form.addEventListener('submit', async function (event) {
     event.preventDefault();
+    const past = state.day && isPastDate(state.day.date);
     const closed = state.day && state.day.status === 'お休み';
+    const commentOnly = Boolean(past || closed);
 
     const name = els.name.value.trim();
     const note = els.note.value.trim();
     const needInput = els.form.querySelector('input[name="need"]:checked');
-    const need = closed ? 'コメント' : (needInput ? needInput.value : '必要');
+    const need = commentOnly ? 'コメント' : (needInput ? needInput.value : '必要');
 
     if (!name) {
       setMessage(els.formMessage, '名前を入力してください', true);
       return;
     }
-    if (closed && !note) {
+    if (commentOnly && !note) {
       setMessage(els.formMessage, 'コメントを入力してください', true);
       return;
     }
 
-    const editing = Boolean(state.mine);
+    const editing = Boolean(state.mine) && !past;
     els.submit.disabled = true;
     setMessage(els.formMessage, editing ? '変更中…' : '送信中…');
     try {
@@ -1266,11 +1454,15 @@
         });
       }
       applyPayload(data);
+      if (past) {
+        els.form.reset();
+        loadPastWeek();
+      }
       setMessage(
         els.formMessage,
         editing
           ? (closed ? 'コメントを変更しました' : '変更しました')
-          : (closed ? 'コメントを登録しました' : '登録しました')
+          : (commentOnly ? 'コメントを登録しました' : '登録しました')
       );
     } catch (err) {
       setMessage(els.formMessage, humanError(err), true);
@@ -1281,6 +1473,10 @@
 
   els.cancel.addEventListener('click', async function () {
     if (!state.mine) return;
+    if (state.day && isPastDate(state.day.date)) {
+      setMessage(els.formMessage, '過去の日は変更や削除はできません', true);
+      return;
+    }
     const closed = state.day && state.day.status === 'お休み';
     if (!window.confirm(closed ? '自分のコメントを取り消しますか？' : '自分の回答を取り消しますか？')) return;
     setMessage(els.formMessage, '取り消し中…');
@@ -1486,6 +1682,11 @@
             setBootProgress(1 + done, '予定を準備中… (' + done + '/' + total + ')');
           }
         });
+        await loadPastWeek({
+          onItem: function (done, total) {
+            setBootProgress(1 + SCHEDULE_DAYS + done, '過去の記録を準備中… (' + done + '/' + total + ')');
+          }
+        });
         return;
       }
 
@@ -1497,6 +1698,11 @@
       await loadWeekSchedule({
         onItem: function (done, total) {
           setBootProgress(1 + done, '予定を読み込み中… (' + done + '/' + total + ')');
+        }
+      });
+      await loadPastWeek({
+        onItem: function (done, total) {
+          setBootProgress(1 + SCHEDULE_DAYS + done, '過去の記録を読み込み中… (' + done + '/' + total + ')');
         }
       });
       setBootProgress(BOOT_TOTAL, 'まもなく表示します');
