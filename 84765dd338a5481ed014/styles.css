@@ -22,6 +22,9 @@
   --grad1: #241912;
   --grad2: #140e0b;
   --grad3: #1a2218;
+  --glass: rgba(28, 20, 16, 0.48);
+  --glass-edge: rgba(243, 235, 226, 0.22);
+  --glass-shine: rgba(255, 255, 255, 0.2);
   --radius: 14px;
   --font-display: "Fraunces", "Hiragino Mincho ProN", serif;
   --font-body: "IBM Plex Sans JP", "Hiragino Sans", sans-serif;
@@ -48,6 +51,9 @@ body.is-future-day {
   --grad1: #123044;
   --grad2: #08141e;
   --grad3: #0e2434;
+  --glass: rgba(8, 22, 32, 0.5);
+  --glass-edge: rgba(232, 246, 250, 0.24);
+  --glass-shine: rgba(180, 240, 255, 0.22);
 }
 
 body.is-past-day {
@@ -71,6 +77,9 @@ body.is-past-day {
   --grad1: #2a1a28;
   --grad2: #120e14;
   --grad3: #221828;
+  --glass: rgba(26, 16, 24, 0.5);
+  --glass-edge: rgba(244, 234, 240, 0.22);
+  --glass-shine: rgba(255, 220, 245, 0.18);
 }
 
 *,
@@ -209,7 +218,7 @@ body.is-booting {
   width: min(640px, calc(100% - 2rem));
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 0 calc(8.6rem + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(9.6rem + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 1.25rem;
   min-width: 0;
@@ -432,27 +441,74 @@ body.is-booting {
 .tabs {
   position: fixed;
   left: 50%;
-  bottom: 0;
+  bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
-  gap: 0.2rem;
-  width: min(640px, 100%);
-  padding: 0.55rem 0.45rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid rgba(var(--ink-rgb), 0.08);
-  background-color: var(--bg0);
-  background-image:
-    radial-gradient(900px 500px at 10% -10%, rgba(var(--accent-rgb), 0.22), transparent 60%),
-    radial-gradient(700px 480px at 100% 0%, var(--glow), transparent 55%),
-    linear-gradient(165deg, var(--grad1) 0%, var(--grad2) 48%, var(--grad3) 100%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
+  gap: 0.12rem;
+  width: min(608px, calc(100% - 1rem));
+  padding: 0.42rem 0.38rem 0.46rem;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   transform: translateX(-50%);
+}
+
+.tabs__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1.7rem;
+  background:
+    linear-gradient(180deg, var(--glass-shine), transparent 42%),
+    var(--glass);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  pointer-events: none;
+}
+
+.tabs__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  border-radius: 1.15rem;
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 0 1px rgba(var(--accent-rgb), 0.22);
+  opacity: 0;
+  transform: translate(0, 0);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.tabs.is-ready .tabs__thumb {
+  opacity: 1;
+}
+
+.tabs__thumb.is-round {
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .tab {
   appearance: none;
+  position: relative;
+  z-index: 2;
   display: grid;
   justify-items: center;
   align-content: end;
@@ -462,7 +518,7 @@ body.is-booting {
   margin: 0;
   padding: 0.42rem 0.1rem 0.28rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: 1.15rem;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -499,11 +555,15 @@ body.is-booting {
   width: 3.55rem;
   height: 3.55rem;
   margin-top: -1.35rem;
-  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
-  background: var(--accent);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 46%),
+    var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    0 10px 20px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .tab__fab .icon {
@@ -513,7 +573,10 @@ body.is-booting {
 }
 
 .tab--primary.is-active .tab__fab {
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.22), 0 8px 18px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    0 0 0 3px rgba(var(--accent-rgb), 0.28),
+    0 10px 20px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .tab-panel {
@@ -821,7 +884,31 @@ button:disabled {
 }
 
 .today-btn {
-  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.78rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.28);
+}
+
+.today-btn .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: currentColor;
+}
+
+.today-btn:hover,
+.today-btn:focus-visible {
+  filter: brightness(1.06);
 }
 
 .today-btn[hidden] {
@@ -1318,5 +1405,15 @@ details summary::-webkit-details-marker {
   .tab__fab {
     width: 3.4rem;
     height: 3.4rem;
+  }
+
+  .tabs {
+    width: calc(100% - 0.85rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs__thumb {
+    transition: none;
   }
 }
