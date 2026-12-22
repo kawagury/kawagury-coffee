@@ -534,21 +534,45 @@
     saveMine(state.day.date, state.mine);
   }
 
-  function syncTabThumb() {
+  function tabThumbTarget(tab) {
+    if (!tab) return null;
+    return tab.classList.contains('tab--primary')
+      ? tab.querySelector('.tab__fab') || tab
+      : tab;
+  }
+
+  function syncTabThumb(tab) {
     const bar = document.querySelector('.tabs');
     const thumb = bar && bar.querySelector('.tabs__thumb');
-    const active = bar && bar.querySelector('.tab.is-active');
+    const active = tab || (bar && bar.querySelector('.tab.is-pressing')) || (bar && bar.querySelector('.tab.is-active'));
     if (!bar || !thumb || !active) return;
-    const target = active.classList.contains('tab--primary')
-      ? active.querySelector('.tab__fab') || active
-      : active;
+    const target = tabThumbTarget(active);
+    const pressed = bar.classList.contains('is-pressed') &&
+      !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const barRect = bar.getBoundingClientRect();
     const rect = target.getBoundingClientRect();
-    thumb.style.width = rect.width + 'px';
-    thumb.style.height = rect.height + 'px';
-    thumb.style.transform = 'translate(' + (rect.left - barRect.left) + 'px, ' + (rect.top - barRect.top) + 'px)';
+    const scaleX = barRect.width ? bar.offsetWidth / barRect.width : 1;
+    const scaleY = barRect.height ? bar.offsetHeight / barRect.height : 1;
+    const left = (rect.left - barRect.left) * scaleX;
+    const top = (rect.top - barRect.top) * scaleY;
+    const width = rect.width * scaleX;
+    const height = rect.height * scaleY;
+    const scale = pressed ? 1.24 : 1;
+    thumb.style.width = width + 'px';
+    thumb.style.height = height + 'px';
+    thumb.style.transform = 'translate(' + left + 'px, ' + top + 'px) scale(' + scale + ')';
     thumb.classList.toggle('is-round', target !== active);
     bar.classList.add('is-ready');
+  }
+
+  function setTabPressed(tab, pressed) {
+    const bar = document.querySelector('.tabs');
+    if (!bar) return;
+    Array.prototype.forEach.call(bar.querySelectorAll('.tab'), function (item) {
+      item.classList.toggle('is-pressing', Boolean(pressed) && item === tab);
+    });
+    bar.classList.toggle('is-pressed', Boolean(pressed));
+    syncTabThumb(pressed ? tab : null);
   }
 
   function selectTab(name) {
@@ -576,6 +600,16 @@
   function setupTabs() {
     const tablist = document.querySelector('.tabs');
     if (!tablist) return;
+    tablist.addEventListener('pointerdown', function (event) {
+      const tab = event.target.closest('.tab');
+      if (!tab || event.button) return;
+      setTabPressed(tab, true);
+    });
+    function releaseTabPress() {
+      setTabPressed(null, false);
+    }
+    window.addEventListener('pointerup', releaseTabPress);
+    window.addEventListener('pointercancel', releaseTabPress);
     tablist.addEventListener('click', function (event) {
       const tab = event.target.closest('.tab');
       if (!tab) return;

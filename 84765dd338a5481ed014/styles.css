@@ -450,12 +450,18 @@ body.is-loading-day .shell {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
   gap: 0.12rem;
-  width: min(608px, calc(100% - 1rem));
+  width: min(608px, calc(100% - 2.1rem));
   padding: 0.42rem 0.38rem 0.46rem;
   border: 0;
   background: transparent;
   overflow: visible;
   transform: translateX(-50%);
+  transform-origin: 50% 80%;
+  transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.tabs.is-pressed {
+  transform: translateX(-50%) translateY(-0.12rem) scale(1.08);
 }
 
 .tabs__glass {
@@ -490,13 +496,38 @@ body.is-loading-day .shell {
     0 0 0 1px rgba(var(--accent-rgb), 0.22);
   opacity: 0;
   transform: translate(0, 0);
+  transform-origin: 50% 50%;
   transition:
     transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease;
   pointer-events: none;
+}
+
+.tabs.is-pressed .tabs__glass {
+  box-shadow:
+    0 18px 38px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+
+.tabs.is-pressed .tabs__thumb {
+  background: rgba(var(--accent-rgb), 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.48),
+    0 10px 22px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
+    height 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
+    border-radius 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
+    background 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .tabs.is-ready .tabs__thumb {
@@ -535,6 +566,25 @@ body.is-loading-day .shell {
   width: 1.45rem;
   height: 1.45rem;
   color: currentColor;
+  transition: transform 0.18s ease;
+}
+
+.tab span,
+.tab__fab {
+  transition: transform 0.18s ease;
+}
+
+.tab.is-pressing .icon,
+.tab.is-pressing span {
+  transform: scale(0.84);
+}
+
+.tab--primary.is-pressing .tab__fab {
+  transform: scale(0.88);
+}
+
+.tab--primary.is-pressing .tab__fab .icon {
+  transform: none;
 }
 
 .tab:hover,
@@ -1408,11 +1458,31 @@ details summary::-webkit-details-marker {
   }
 
   .tabs {
-    width: calc(100% - 0.85rem);
+    width: calc(100% - 2.15rem);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tabs,
+  .tabs.is-pressed,
+  .tabs__thumb,
+  .tabs.is-pressed .tabs__thumb,
+  .tab .icon,
+  .tab span,
+  .tab__fab {
+    transition: none;
+  }
+
+  .tabs.is-pressed {
+    transform: translateX(-50%);
+  }
+
+  .tab.is-pressing .icon,
+  .tab.is-pressing span,
+  .tab--primary.is-pressing .tab__fab {
+    transform: none;
+  }
+
   .tabs__thumb {
     transition: none;
   }
