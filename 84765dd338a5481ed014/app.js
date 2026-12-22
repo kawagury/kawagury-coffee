@@ -456,6 +456,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (panel) {
       panel.hidden = panel.getAttribute('data-tab') !== name;
     });
+    window.scrollTo(0, 0);
   }
 
   function openPanel(panel) {
@@ -498,6 +499,10 @@
 
     if (els.formHeading) {
       setLabeledText(els.formHeading, commentOnly ? 'bubble' : 'cup', commentOnly ? 'コメント' : '要否');
+    }
+    const formTabIcon = document.querySelector('#tab-form use');
+    if (formTabIcon) {
+      formTabIcon.setAttribute('href', commentOnly ? '#icon-bubble' : '#icon-cup');
     }
     if (els.formSummaryHint) {
       if (past) {
