@@ -209,7 +209,7 @@ body.is-booting {
   width: min(640px, calc(100% - 2rem));
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 0 calc(6.4rem + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(8.6rem + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 1.25rem;
   min-width: 0;
@@ -234,8 +234,14 @@ body.is-booting {
   z-index: 15;
   margin: 0 -0.15rem 0;
   padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0.15rem 0.5rem;
-  background: var(--bg0);
-  border-bottom: 1px solid var(--line);
+  background-color: var(--bg0);
+  background-image:
+    radial-gradient(900px 500px at 10% -10%, rgba(var(--accent-rgb), 0.22), transparent 60%),
+    radial-gradient(700px 480px at 100% 0%, var(--glow), transparent 55%),
+    linear-gradient(165deg, var(--grad1) 0%, var(--grad2) 48%, var(--grad3) 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.08);
 }
 
 .brand__mark {
@@ -431,11 +437,17 @@ body.is-booting {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
-  gap: 0.15rem;
+  gap: 0.2rem;
   width: min(640px, 100%);
-  padding: 0.45rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-  background: var(--bg0);
+  padding: 0.55rem 0.45rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(var(--ink-rgb), 0.08);
+  background-color: var(--bg0);
+  background-image:
+    radial-gradient(900px 500px at 10% -10%, rgba(var(--accent-rgb), 0.22), transparent 60%),
+    radial-gradient(700px 480px at 100% 0%, var(--glow), transparent 55%),
+    linear-gradient(165deg, var(--grad1) 0%, var(--grad2) 48%, var(--grad3) 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   transform: translateX(-50%);
 }
 
@@ -444,24 +456,25 @@ body.is-booting {
   display: grid;
   justify-items: center;
   align-content: end;
-  gap: 0.16rem;
+  gap: 0.22rem;
   min-width: 0;
+  min-height: 3.15rem;
   margin: 0;
-  padding: 0.35rem 0.1rem 0.2rem;
+  padding: 0.42rem 0.1rem 0.28rem;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.2;
 }
 
 .tab .icon {
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 1.45rem;
+  height: 1.45rem;
   color: currentColor;
 }
 
@@ -483,9 +496,9 @@ body.is-booting {
 .tab__fab {
   display: grid;
   place-items: center;
-  width: 3.15rem;
-  height: 3.15rem;
-  margin-top: -1.15rem;
+  width: 3.55rem;
+  height: 3.55rem;
+  margin-top: -1.35rem;
   border: 1px solid rgba(var(--accent-rgb), 0.45);
   border-radius: 50%;
   background: var(--accent);
@@ -494,8 +507,8 @@ body.is-booting {
 }
 
 .tab__fab .icon {
-  width: 1.45rem;
-  height: 1.45rem;
+  width: 1.65rem;
+  height: 1.65rem;
   color: currentColor;
 }
 
@@ -1268,11 +1281,11 @@ details summary::-webkit-details-marker {
   }
 
   .tab {
-    font-size: 0.68rem;
+    font-size: 0.78rem;
   }
 
   .tab__fab {
-    width: 2.95rem;
-    height: 2.95rem;
+    width: 3.4rem;
+    height: 3.4rem;
   }
 }
