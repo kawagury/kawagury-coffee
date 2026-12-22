@@ -16,9 +16,46 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.10.0" />
+  <link rel="stylesheet" href="styles.css?v=1.10.1" />
 </head>
 <body class="is-booting">
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="icon-cup" viewBox="0 0 24 24">
+      <path d="M7.2 8.2h8.1c.6 0 1.1.5 1.1 1.1v4.4c0 2.3-1.9 4.2-4.2 4.2h-1.9c-2.3 0-4.2-1.9-4.2-4.2V9.3c0-.6.5-1.1 1.1-1.1Z"/>
+      <path d="M16.4 10.1h1.5c1.3 0 2.3 1 2.3 2.3s-1 2.3-2.3 2.3h-1.5"/>
+      <path class="steam" d="M9 5.1c.4.8.4 1.5 0 2.2"/>
+      <path class="steam" d="M11.7 4.5c.45.9.45 1.7 0 2.5"/>
+      <path class="steam" d="M14.3 5.1c.4.8.4 1.5 0 2.2"/>
+    </symbol>
+    <symbol id="icon-cup-empty" viewBox="0 0 24 24">
+      <path d="M7.2 8.2h8.1c.6 0 1.1.5 1.1 1.1v4.4c0 2.3-1.9 4.2-4.2 4.2h-1.9c-2.3 0-4.2-1.9-4.2-4.2V9.3c0-.6.5-1.1 1.1-1.1Z"/>
+      <path d="M16.4 10.1h1.5c1.3 0 2.3 1 2.3 2.3s-1 2.3-2.3 2.3h-1.5"/>
+      <path d="M9.4 12.2h4.4"/>
+    </symbol>
+    <symbol id="icon-bubble" viewBox="0 0 24 24">
+      <path d="M6.2 6.4h11.6c.9 0 1.6.7 1.6 1.6v6.1c0 .9-.7 1.6-1.6 1.6H11l-3.4 2.4v-2.4H6.2c-.9 0-1.6-.7-1.6-1.6V8c0-.9.7-1.6 1.6-1.6Z"/>
+    </symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="7.2"/>
+      <path d="M12 8.4V12l2.6 1.6"/>
+    </symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24">
+      <rect x="4.6" y="6.2" width="14.8" height="13.2" rx="2"/>
+      <path d="M8 4.8v3M16 4.8v3M4.6 10.2h14.8"/>
+    </symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24">
+      <path d="M8.4 7.4H19M8.4 12H19M8.4 16.6H19"/>
+      <circle cx="5.4" cy="7.4" r="0.9" fill="currentColor" stroke="none"/>
+      <circle cx="5.4" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+      <circle cx="5.4" cy="16.6" r="0.9" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M14.8 5.4A7.3 7.3 0 1 0 18.6 16 6 6 0 0 1 14.8 5.4Z"/>
+    </symbol>
+    <symbol id="icon-dot" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.1"/>
+    </symbol>
+  </svg>
   <div class="atmosphere" aria-hidden="true"></div>
   <div id="boot-loading" class="boot-loading" role="status" aria-live="polite" aria-busy="true">
     <div class="boot-loading__card">
@@ -63,7 +100,10 @@
 
     <details class="panel panel-fold" id="form-panel">
       <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="form-heading">要否</span>
+        <span class="panel-fold__title" id="form-heading">
+          <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg>
+          要否
+        </span>
         <span class="panel-fold__hint" id="form-summary-hint">名前と要否を送る</span>
       </summary>
       <div class="panel-fold__body">
@@ -77,12 +117,12 @@
           <fieldset id="need-fieldset">
             <legend>要否</legend>
             <div class="status-row">
-              <label class="choice"><input type="radio" name="need" value="必要" checked /> 必要</label>
-              <label class="choice"><input type="radio" name="need" value="不要" /> 不要</label>
+              <label class="choice"><input type="radio" name="need" value="必要" checked /> <svg class="icon" aria-hidden="true"><use href="#icon-cup"/></svg> 必要</label>
+              <label class="choice"><input type="radio" name="need" value="不要" /> <svg class="icon" aria-hidden="true"><use href="#icon-cup-empty"/></svg> 不要</label>
             </div>
           </fieldset>
           <label>
-            <span id="note-label-text">ひとこと <span class="optional">任意</span></span>
+            <span id="note-label-text"><svg class="icon" aria-hidden="true"><use href="#icon-bubble"/></svg> ひとこと <span class="optional">任意</span></span>
             <input id="note" name="note" type="text" maxlength="120" placeholder="少し多めに" />
           </label>
           <div class="form-actions">
@@ -96,7 +136,10 @@
 
     <details class="panel panel-fold" id="schedule-panel">
       <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="schedule-heading">予定</span>
+        <span class="panel-fold__title" id="schedule-heading">
+          <svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>
+          予定
+        </span>
         <span class="panel-fold__hint">直近7日の開催</span>
       </summary>
       <div class="panel-fold__body">
@@ -108,12 +151,18 @@
 
     <details class="panel panel-fold" id="list-panel">
       <summary class="panel-fold__summary">
-        <span class="panel-fold__title" id="list-heading">一覧</span>
+        <span class="panel-fold__title" id="list-heading">
+          <svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg>
+          一覧
+        </span>
         <span class="panel-fold__hint" id="counts"></span>
       </summary>
       <div class="panel-fold__body">
         <ul id="entry-list" class="people"></ul>
-        <p id="list-empty" class="empty" hidden>まだ誰も書いていません。</p>
+        <p id="list-empty" class="empty" hidden>
+          <svg class="icon icon--empty" aria-hidden="true"><use href="#icon-cup-empty"/></svg>
+          まだ誰も書いていません。
+        </p>
       </div>
     </details>
 
@@ -180,8 +229,8 @@
     </footer>
   </main>
 
-  <script src="version.js?v=1.10.0"></script>
-  <script src="config.js?v=1.10.0"></script>
-  <script src="app.js?v=1.10.0"></script>
+  <script src="version.js?v=1.10.1"></script>
+  <script src="config.js?v=1.10.1"></script>
+  <script src="app.js?v=1.10.1"></script>
 </body>
 </html>
