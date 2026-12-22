@@ -451,6 +451,23 @@
     saveMine(state.day.date, state.mine);
   }
 
+  function syncTabThumb() {
+    const bar = document.querySelector('.tabs');
+    const thumb = bar && bar.querySelector('.tabs__thumb');
+    const active = bar && bar.querySelector('.tab.is-active');
+    if (!bar || !thumb || !active) return;
+    const target = active.classList.contains('tab--primary')
+      ? active.querySelector('.tab__fab') || active
+      : active;
+    const barRect = bar.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    thumb.style.width = rect.width + 'px';
+    thumb.style.height = rect.height + 'px';
+    thumb.style.transform = 'translate(' + (rect.left - barRect.left) + 'px, ' + (rect.top - barRect.top) + 'px)';
+    thumb.classList.toggle('is-round', target !== active);
+    bar.classList.add('is-ready');
+  }
+
   function selectTab(name) {
     const tabs = document.querySelectorAll('.tab');
     Array.prototype.forEach.call(tabs, function (tab) {
@@ -463,6 +480,7 @@
       panel.hidden = panel.getAttribute('data-tab') !== name;
     });
     window.scrollTo(0, 0);
+    syncTabThumb();
   }
 
   function openPanel(panel) {
@@ -494,6 +512,10 @@
       selectTab(tabs[next].getAttribute('data-tab'));
     });
     selectTab('form');
+    window.addEventListener('resize', syncTabThumb);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncTabThumb);
+    }
   }
 
   function renderFormMode() {
