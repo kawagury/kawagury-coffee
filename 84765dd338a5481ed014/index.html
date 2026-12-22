@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.13.1" />
+  <link rel="stylesheet" href="styles.css?v=1.14.0" />
 </head>
 <body class="is-booting">
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -186,13 +186,21 @@
           管理
         </h2>
       </div>
-      <p class="hint">PIN で、表示中の日の営業／お休みと一覧の修正ができます。</p>
-      <label>
-        PIN
-        <input id="org-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" />
-      </label>
+      <div id="org-login" class="org-login">
+        <p class="hint">PIN を入れると、管理画面を表示します。</p>
+        <label>
+          PIN
+          <input id="org-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" />
+        </label>
+        <button type="button" id="org-unlock" class="secondary-btn">管理画面を表示</button>
+      </div>
 
-      <div class="day-admin">
+      <div id="org-workspace" class="org-workspace" hidden>
+        <div class="org-workspace__bar">
+          <p class="hint">管理画面を表示しています。</p>
+          <button type="button" id="org-lock" class="ghost-btn">閉じる</button>
+        </div>
+        <div class="day-admin">
         <label>
           日付
           <span class="field-shell">
@@ -219,7 +227,7 @@
 
       <div class="history-admin">
         <h3 class="subhead">直近の履歴</h3>
-        <p class="hint">PIN 入力後に表示されます。日付を選ぶとその日に切り替わります。</p>
+        <p class="hint">日付を選ぶとその日に切り替わります。</p>
         <ul id="org-history" class="history-list" hidden></ul>
         <p id="org-history-empty" class="empty" hidden>履歴はまだありません。</p>
       </div>
@@ -238,6 +246,7 @@
       </div>
 
       <div id="org-actions" class="org-actions" hidden></div>
+      </div>
       <p id="org-message" class="message" role="status" aria-live="polite"></p>
     </section>
 
@@ -271,8 +280,8 @@
     </button>
   </nav>
 
-  <script src="version.js?v=1.13.1"></script>
-  <script src="config.js?v=1.13.1"></script>
-  <script src="app.js?v=1.13.1"></script>
+  <script src="version.js?v=1.14.0"></script>
+  <script src="config.js?v=1.14.0"></script>
+  <script src="app.js?v=1.14.0"></script>
 </body>
 </html>

@@ -47,6 +47,10 @@
     pastList: document.getElementById('past-list'),
     pastEmpty: document.getElementById('past-empty'),
     organizer: document.getElementById('organizer'),
+    orgLogin: document.getElementById('org-login'),
+    orgWorkspace: document.getElementById('org-workspace'),
+    orgUnlock: document.getElementById('org-unlock'),
+    orgLock: document.getElementById('org-lock'),
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
     orgDeadline: document.getElementById('org-deadline'),
@@ -83,6 +87,7 @@
   };
   const appVersion = String(window.APP_VERSION || '0.0.0');
   let historyTimer = null;
+  let orgUnlocked = false;
   let scheduleTimer = null;
   let refreshPromise = null;
   let lastResumeRefreshAt = 0;
@@ -775,7 +780,7 @@
 
   function renderOrganizerActions(entries) {
     const pin = els.orgPin.value.trim();
-    if (!pin) {
+    if (!orgUnlocked || !pin) {
       els.orgActions.hidden = true;
       els.orgActions.innerHTML = '';
       return;
@@ -835,7 +840,7 @@
 
   function renderHistory() {
     const pin = els.orgPin.value.trim();
-    if (!pin) {
+    if (!orgUnlocked || !pin) {
       clearHistoryUi();
       return;
     }
@@ -882,9 +887,66 @@
     });
   }
 
+  function setOrgUnlocked(unlocked) {
+    orgUnlocked = Boolean(unlocked);
+    if (els.orgLogin) els.orgLogin.hidden = orgUnlocked;
+    if (els.orgWorkspace) els.orgWorkspace.hidden = !orgUnlocked;
+    if (!orgUnlocked) {
+      if (els.orgPin) els.orgPin.value = '';
+      if (els.orgNewPin) els.orgNewPin.value = '';
+      if (els.orgNewPinConfirm) els.orgNewPinConfirm.value = '';
+      clearHistoryUi();
+      renderOrganizerActions([]);
+    }
+  }
+
+  async function unlockOrganizer() {
+    const pin = els.orgPin && els.orgPin.value.trim();
+    if (!pin) {
+      setMessage(els.orgMessage, 'PIN を入力してください', true);
+      return;
+    }
+    if (els.orgUnlock) els.orgUnlock.disabled = true;
+    setMessage(els.orgMessage, '確認中…');
+    try {
+      if (!isConfigured()) {
+        setOrgUnlocked(true);
+        state.history = [{
+          date: currentDate(),
+          status: (state.day && state.day.status) || '未設定',
+          updatedAt: (state.day && state.day.updatedAt) || '',
+          counts: { '必要': 1, '不要': 1, total: 2 }
+        }];
+        state.historyLoadedForPin = pin;
+        renderHistory();
+        renderOrganizerActions(state.entries);
+        setMessage(els.orgMessage, '');
+        return;
+      }
+      const data = await api('history', { pin: pin, days: HISTORY_DAYS });
+      if (!data || !data.ok) throw new Error((data && data.error) || 'history_failed');
+      setOrgUnlocked(true);
+      state.history = data.days || [];
+      state.historyLoadedForPin = pin;
+      renderHistory();
+      renderOrganizerActions(state.entries);
+      setMessage(els.orgMessage, '');
+    } catch (err) {
+      setMessage(els.orgMessage, humanError(err), true);
+    } finally {
+      if (els.orgUnlock) els.orgUnlock.disabled = false;
+    }
+  }
+
+  function lockOrganizer() {
+    setOrgUnlocked(false);
+    setMessage(els.orgMessage, '');
+    if (els.orgPin) els.orgPin.focus();
+  }
+
   async function loadHistory(force) {
     const pin = els.orgPin.value.trim();
-    if (!pin) {
+    if (!orgUnlocked || !pin) {
       clearHistoryUi();
       return;
     }
@@ -1265,7 +1327,7 @@
         if (opts.announce) {
           setMessage(els.formMessage, '最新の状態に更新しました');
         }
-        if (els.orgPin.value.trim()) {
+        if (orgUnlocked && els.orgPin.value.trim()) {
           loadHistory(true);
         }
         if (!bootActive) scheduleWeekLoad();
@@ -1546,14 +1608,27 @@
   });
 
   els.orgPin.addEventListener('input', function () {
-    renderOrganizerActions(state.entries);
     setMessage(els.orgMessage, '');
-    if (!els.orgPin.value.trim()) {
-      clearHistoryUi();
-      return;
-    }
-    scheduleHistoryLoad();
   });
+
+  els.orgPin.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      unlockOrganizer();
+    }
+  });
+
+  if (els.orgUnlock) {
+    els.orgUnlock.addEventListener('click', function () {
+      unlockOrganizer();
+    });
+  }
+
+  if (els.orgLock) {
+    els.orgLock.addEventListener('click', function () {
+      lockOrganizer();
+    });
+  }
 
   els.orgDate.addEventListener('change', function () {
     const date = els.orgDate.value;
@@ -1573,7 +1648,7 @@
 
   els.orgSetDay.addEventListener('click', async function () {
     const pin = els.orgPin.value.trim();
-    if (!pin) {
+    if (!orgUnlocked || !pin) {
       setMessage(els.orgMessage, 'PIN を入力してください', true);
       return;
     }
@@ -1609,8 +1684,8 @@
     const pin = els.orgPin.value.trim();
     const next = els.orgNewPin.value.trim();
     const confirm = els.orgNewPinConfirm.value.trim();
-    if (!pin) {
-      setMessage(els.orgMessage, '現在の PIN を上の欄に入力してください', true);
+    if (!orgUnlocked || !pin) {
+      setMessage(els.orgMessage, '先に管理画面を表示してください', true);
       return;
     }
     if (!next) {
@@ -1636,6 +1711,7 @@
       els.orgPin.value = next;
       els.orgNewPin.value = '';
       els.orgNewPinConfirm.value = '';
+      state.historyLoadedForPin = next;
       renderOrganizerActions(state.entries);
       setMessage(els.orgMessage, 'PIN を変更しました。新しい PIN で続行できます');
       loadHistory(true);
