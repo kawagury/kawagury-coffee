@@ -108,23 +108,66 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
-body.is-booting {
-  overflow: hidden;
-}
-
-.boot-loading {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
+.tab-progress {
   display: grid;
-  place-items: center;
-  padding: 1.25rem;
-  background: rgba(16, 10, 8, 0.9);
-  backdrop-filter: blur(6px);
+  gap: 0.55rem;
+  padding: 0.2rem 0 0.15rem;
 }
 
-.boot-loading[hidden] {
+.tab-progress[hidden] {
   display: none;
+}
+
+.tab-panel.is-awaiting {
+  animation: none;
+}
+
+.tab-panel.is-awaiting > :not(.panel__head):not(.tab-progress) {
+  display: none;
+}
+
+body.is-loading-day .shell {
+  animation: none;
+}
+
+.tab-progress__label,
+.tab-progress__count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.tab-progress__track {
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.1);
+}
+
+.tab-progress__fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.tab-progress.is-indeterminate .tab-progress__fill {
+  width: 42%;
+  animation: tab-progress-slide 1.15s ease-in-out infinite;
+}
+
+@keyframes tab-progress-slide {
+  0% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(138%);
+  }
+  100% {
+    transform: translateX(0);
+  }
 }
 
 .icon-sprite {
@@ -153,46 +196,6 @@ body.is-booting {
   color: var(--accent);
 }
 
-.boot-loading__card {
-  width: min(100%, 20rem);
-  padding: 1.35rem 1.25rem 1.2rem;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius) + 2px);
-  background: var(--card);
-  display: grid;
-  gap: 0.7rem;
-}
-
-.boot-loading__mark {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.boot-loading__label,
-.boot-loading__count {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.boot-loading__track {
-  height: 0.45rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.1);
-}
-
-.boot-loading__fill {
-  display: block;
-  height: 100%;
-  width: 0%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width 0.2s ease;
-}
 
 .atmosphere {
   position: fixed;
@@ -594,13 +597,10 @@ body.is-booting {
   border-radius: var(--radius);
   background: var(--panel);
   backdrop-filter: blur(8px);
-  animation: rise 0.8s ease both;
-  animation-delay: 0.08s;
 }
 
 .panel--quiet {
   background: var(--panel-quiet);
-  animation-delay: 0.16s;
 }
 
 .panel h2,
@@ -1415,5 +1415,12 @@ details summary::-webkit-details-marker {
 @media (prefers-reduced-motion: reduce) {
   .tabs__thumb {
     transition: none;
+  }
+
+  .tab-progress.is-indeterminate .tab-progress__fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.55;
+    transform: none;
   }
 }
