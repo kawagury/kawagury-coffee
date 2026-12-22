@@ -571,7 +571,7 @@
     if (themeMeta) {
       themeMeta.setAttribute(
         'content',
-        isPastDate(day.date) ? '#141820' : (day.date > todayJst() ? '#10161a' : '#1c1410')
+        isPastDate(day.date) ? '#1a1218' : (day.date > todayJst() ? '#0c1824' : '#1c1410')
       );
     }
     updateViewNote(day);
