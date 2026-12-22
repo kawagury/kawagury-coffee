@@ -24,6 +24,7 @@
     formPanel: document.getElementById('form-panel'),
     formHeading: document.getElementById('form-heading'),
     formSummaryHint: document.getElementById('form-summary-hint'),
+    todayBtn: document.getElementById('today-btn'),
     editHint: document.getElementById('edit-hint'),
     closedCommentHint: document.getElementById('closed-comment-hint'),
     pastCommentHint: document.getElementById('past-comment-hint'),
@@ -525,6 +526,7 @@
     els.editHint.hidden = !editing;
     if (els.closedCommentHint) els.closedCommentHint.hidden = past || !closed;
     if (els.pastCommentHint) els.pastCommentHint.hidden = !past;
+    if (els.todayBtn) els.todayBtn.hidden = !state.day || Boolean(isToday);
     if (els.needFieldset) els.needFieldset.hidden = Boolean(commentOnly);
     if (els.noteLabelText) {
       els.noteLabelText.textContent = '';
@@ -1828,6 +1830,14 @@
     } finally {
       hideBootLoading();
     }
+  }
+
+  if (els.todayBtn) {
+    els.todayBtn.addEventListener('click', function () {
+      loadScheduleDate(todayJst()).then(function () {
+        selectTab('form');
+      });
+    });
   }
 
   els.orgDate.value = currentDate();

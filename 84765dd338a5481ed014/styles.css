@@ -820,6 +820,14 @@ button:disabled {
   font-weight: 500;
 }
 
+.today-btn {
+  width: fit-content;
+}
+
+.today-btn[hidden] {
+  display: none;
+}
+
 .message {
   min-height: 1.25em;
   margin: 0;
