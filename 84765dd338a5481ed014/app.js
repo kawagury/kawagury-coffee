@@ -69,11 +69,7 @@
     statusModalStatus: document.getElementById('status-modal-status'),
     statusModalTitle: document.getElementById('status-modal-title'),
     statusModalBody: document.getElementById('status-modal-body'),
-    statusModalClose: document.getElementById('status-modal-close'),
-    bootLoading: document.getElementById('boot-loading'),
-    bootLabel: document.getElementById('boot-loading-label'),
-    bootFill: document.getElementById('boot-loading-fill'),
-    bootCount: document.getElementById('boot-loading-count')
+    statusModalClose: document.getElementById('status-modal-close')
   };
 
   let state = {
@@ -94,9 +90,19 @@
   let lastResumeRefreshAt = 0;
   let statusModalOpen = false;
   let dateFlashTimer = null;
-  const BOOT_TOTAL = 1 + SCHEDULE_DAYS + PAST_DAYS;
   let bootActive = true;
-  let bootCompleted = 0;
+  let dayBlockUi = true;
+  let schedulePromise = null;
+  let pastPromise = null;
+  const loadState = {
+    day: 'loading',
+    schedule: 'pending',
+    past: 'pending'
+  };
+  const loadProgress = {
+    schedule: 0,
+    past: 0
+  };
 
   function renderVersion() {
     if (!els.version) return;
@@ -336,21 +342,98 @@
     if (els.statusModalClose) els.statusModalClose.focus();
   }
 
-  function setBootProgress(completed, label) {
-    bootCompleted = Math.max(0, Math.min(BOOT_TOTAL, completed));
-    const ratio = BOOT_TOTAL ? bootCompleted / BOOT_TOTAL : 0;
-    if (els.bootFill) els.bootFill.style.width = Math.round(ratio * 100) + '%';
-    if (els.bootCount) els.bootCount.textContent = bootCompleted + ' / ' + BOOT_TOTAL;
-    if (els.bootLabel && label) els.bootLabel.textContent = label;
+  function progressEl(name) {
+    return document.querySelector('[data-progress="' + name + '"]');
   }
 
-  function hideBootLoading() {
-    bootActive = false;
-    document.body.classList.remove('is-booting');
-    if (els.bootLoading) {
-      els.bootLoading.hidden = true;
-      els.bootLoading.setAttribute('aria-busy', 'false');
+  function setTabProgress(name, options) {
+    const opts = options || {};
+    const box = progressEl(name);
+    if (!box) return;
+    const label = box.querySelector('.tab-progress__label');
+    const fill = box.querySelector('.tab-progress__fill');
+    const count = box.querySelector('.tab-progress__count');
+    const total = opts.total || 0;
+    const done = Math.max(0, Math.min(total || 0, opts.done || 0));
+    const indeterminate = Boolean(opts.indeterminate) || !total;
+    box.hidden = !opts.visible;
+    box.classList.toggle('is-indeterminate', Boolean(opts.visible) && indeterminate);
+    box.setAttribute('aria-busy', opts.visible ? 'true' : 'false');
+    if (label && opts.label) label.textContent = opts.label;
+    if (fill) fill.style.width = indeterminate ? '' : Math.round((done / total) * 100) + '%';
+    if (count) {
+      count.hidden = indeterminate;
+      if (!indeterminate) count.textContent = done + ' / ' + total;
     }
+  }
+
+  function panelForProgress(name) {
+    if (name === 'form') return els.formPanel;
+    if (name === 'list') return els.listPanel;
+    if (name === 'schedule') return els.schedulePanel;
+    if (name === 'past') return els.pastPanel;
+    return null;
+  }
+
+  function syncLoadProgress() {
+    const dayWaiting = dayBlockUi && loadState.day === 'loading';
+    document.body.classList.toggle('is-loading-day', dayWaiting);
+    const scheduleWaiting =
+      loadState.schedule !== 'error' &&
+      loadState.schedule !== 'ready' &&
+      !(state.schedule && state.schedule.length);
+    const pastWaiting =
+      loadState.past !== 'error' &&
+      loadState.past !== 'ready' &&
+      !(state.past && state.past.length);
+
+    [
+      {
+        name: 'form',
+        waiting: dayWaiting,
+        label: 'この日の内容を読み込み中…',
+        indeterminate: true
+      },
+      {
+        name: 'list',
+        waiting: dayWaiting,
+        label: '一覧を読み込み中…',
+        indeterminate: true
+      },
+      {
+        name: 'schedule',
+        waiting: scheduleWaiting,
+        label: loadState.schedule === 'pending' ? '予定の読み込みを準備中…' : '予定を読み込み中…',
+        done: loadProgress.schedule,
+        total: SCHEDULE_DAYS,
+        indeterminate: loadState.schedule === 'pending'
+      },
+      {
+        name: 'past',
+        waiting: pastWaiting,
+        label: loadState.past === 'pending' ? '過去の記録の読み込みを準備中…' : '過去の記録を読み込み中…',
+        done: loadProgress.past,
+        total: PAST_DAYS,
+        indeterminate: loadState.past === 'pending'
+      }
+    ].forEach(function (item) {
+      const panel = panelForProgress(item.name);
+      if (panel) panel.classList.toggle('is-awaiting', item.waiting);
+      setTabProgress(item.name, {
+        visible: item.waiting,
+        label: item.label,
+        done: item.done,
+        total: item.total,
+        indeterminate: item.indeterminate
+      });
+    });
+  }
+
+  function finishBootDayLoad() {
+    bootActive = false;
+    dayBlockUi = false;
+    loadState.day = state.day ? 'ready' : 'error';
+    syncLoadProgress();
     if (state.day) maybeShowStatusModal(state.day);
   }
 
@@ -481,6 +564,7 @@
     });
     window.scrollTo(0, 0);
     syncTabThumb();
+    syncLoadProgress();
   }
 
   function openPanel(panel) {
@@ -1076,9 +1160,13 @@
       }
       return;
     }
+    dayBlockUi = true;
+    loadState.day = 'loading';
+    syncLoadProgress();
     setMessage(els.formMessage, '読み込み中…');
     try {
       await refresh(date);
+      loadState.day = 'ready';
       if (previous !== date) {
         emphasizeDateSwitch();
         selectTab(isPastDate(date) ? 'list' : 'form');
@@ -1110,59 +1198,79 @@
       renderSchedule(state.schedule);
       renderPast(state.past);
     } catch (err) {
+      loadState.day = state.day ? 'ready' : 'error';
       setMessage(els.formMessage, humanError(err), true);
+    } finally {
+      dayBlockUi = false;
+      syncLoadProgress();
     }
   }
 
   async function loadWeekSchedule(options) {
     const opts = options || {};
     if (!els.schedule) return;
+    if (schedulePromise) return schedulePromise;
     const dates = scheduleDatesFromToday();
     let loaded = 0;
+    loadState.schedule = 'loading';
+    loadProgress.schedule = 0;
+    syncLoadProgress();
 
     function markScheduleItem() {
       loaded += 1;
+      loadProgress.schedule = loaded;
+      syncLoadProgress();
       if (opts.onItem) opts.onItem(loaded, dates.length);
     }
 
-    if (!isConfigured()) {
-      const demo = dates.map(function (date) {
-        markScheduleItem();
-        return {
-          date: date,
-          status: date === todayJst() ? ((state.day && state.day.status) || '未設定') : '未設定',
-          deadline: DEFAULT_DEADLINE
-        };
-      });
-      renderSchedule(demo);
-      return;
-    }
-
-    try {
-      const results = await Promise.all(dates.map(function (date) {
-        return api('list', { date: date }).then(function (data) {
-          if (!data || !data.ok || !data.day) {
-            return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
-          }
-          return {
-            date: data.day.date,
-            status: data.day.status || '未設定',
-            deadline: data.day.deadline || DEFAULT_DEADLINE
-          };
-        }).catch(function () {
-          return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
-        }).then(function (item) {
+    schedulePromise = (async function () {
+      if (!isConfigured()) {
+        const demo = dates.map(function (date) {
           markScheduleItem();
-          return item;
+          return {
+            date: date,
+            status: date === todayJst() ? ((state.day && state.day.status) || '未設定') : '未設定',
+            deadline: DEFAULT_DEADLINE
+          };
         });
-      }));
-      renderSchedule(results);
-    } catch (err) {
-      if (els.scheduleEmpty) {
-        els.schedule.innerHTML = '';
-        els.scheduleEmpty.hidden = false;
+        renderSchedule(demo);
+        loadState.schedule = 'ready';
+        return;
       }
-    }
+
+      try {
+        const results = await Promise.all(dates.map(function (date) {
+          return api('list', { date: date }).then(function (data) {
+            if (!data || !data.ok || !data.day) {
+              return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
+            }
+            return {
+              date: data.day.date,
+              status: data.day.status || '未設定',
+              deadline: data.day.deadline || DEFAULT_DEADLINE
+            };
+          }).catch(function () {
+            return { date: date, status: '未設定', deadline: DEFAULT_DEADLINE };
+          }).then(function (item) {
+            markScheduleItem();
+            return item;
+          });
+        }));
+        renderSchedule(results);
+        loadState.schedule = 'ready';
+      } catch (err) {
+        loadState.schedule = 'error';
+        if (els.scheduleEmpty) {
+          els.schedule.innerHTML = '';
+          els.scheduleEmpty.hidden = false;
+        }
+      }
+    })().finally(function () {
+      schedulePromise = null;
+      syncLoadProgress();
+    });
+
+    return schedulePromise;
   }
 
   function pastCountsLabel(day) {
@@ -1221,60 +1329,76 @@
   async function loadPastWeek(options) {
     const opts = options || {};
     if (!els.pastList) return;
+    if (pastPromise) return pastPromise;
     const dates = pastDatesBeforeToday();
     let loaded = 0;
+    loadState.past = 'loading';
+    loadProgress.past = 0;
+    syncLoadProgress();
 
     function markPastItem() {
       loaded += 1;
+      loadProgress.past = loaded;
+      syncLoadProgress();
       if (opts.onItem) opts.onItem(loaded, dates.length);
     }
 
-    if (!isConfigured()) {
-      const demo = dates.map(function (date) {
-        markPastItem();
-        return {
-          date: date,
-          status: '未設定',
-          counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
-        };
-      });
-      renderPast(demo);
-      return;
-    }
-
-    try {
-      const results = await Promise.all(dates.map(function (date) {
-        return api('list', { date: date }).then(function (data) {
-          if (!data || !data.ok || !data.day) {
-            return {
-              date: date,
-              status: '未設定',
-              counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
-            };
-          }
-          return {
-            date: data.day.date,
-            status: data.day.status || '未設定',
-            counts: data.counts || { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
-          };
-        }).catch(function () {
+    pastPromise = (async function () {
+      if (!isConfigured()) {
+        const demo = dates.map(function (date) {
+          markPastItem();
           return {
             date: date,
             status: '未設定',
             counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
           };
-        }).then(function (item) {
-          markPastItem();
-          return item;
         });
-      }));
-      renderPast(results);
-    } catch (err) {
-      if (els.pastEmpty) {
-        els.pastList.innerHTML = '';
-        els.pastEmpty.hidden = false;
+        renderPast(demo);
+        loadState.past = 'ready';
+        return;
       }
-    }
+
+      try {
+        const results = await Promise.all(dates.map(function (date) {
+          return api('list', { date: date }).then(function (data) {
+            if (!data || !data.ok || !data.day) {
+              return {
+                date: date,
+                status: '未設定',
+                counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+              };
+            }
+            return {
+              date: data.day.date,
+              status: data.day.status || '未設定',
+              counts: data.counts || { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+            };
+          }).catch(function () {
+            return {
+              date: date,
+              status: '未設定',
+              counts: { '必要': 0, '不要': 0, 'コメント': 0, total: 0 }
+            };
+          }).then(function (item) {
+            markPastItem();
+            return item;
+          });
+        }));
+        renderPast(results);
+        loadState.past = 'ready';
+      } catch (err) {
+        loadState.past = 'error';
+        if (els.pastEmpty) {
+          els.pastList.innerHTML = '';
+          els.pastEmpty.hidden = false;
+        }
+      }
+    })().finally(function () {
+      pastPromise = null;
+      syncLoadProgress();
+    });
+
+    return pastPromise;
   }
 
   function scheduleWeekLoad() {
@@ -1283,6 +1407,11 @@
       loadWeekSchedule();
       loadPastWeek();
     }, 200);
+  }
+
+  function startBackgroundLoads() {
+    loadWeekSchedule();
+    loadPastWeek();
   }
 
   function applyPayload(data) {
@@ -1345,9 +1474,16 @@
       return true;
     }
 
+    if (opts.blockUi) {
+      dayBlockUi = true;
+      loadState.day = 'loading';
+      syncLoadProgress();
+    }
+
     setRefreshing(true);
     refreshPromise = refresh(opts.date || currentDate())
       .then(function () {
+        loadState.day = 'ready';
         if (opts.announce) {
           setMessage(els.formMessage, '最新の状態に更新しました');
         }
@@ -1358,10 +1494,13 @@
         return true;
       })
       .catch(function (err) {
+        loadState.day = state.day ? 'ready' : 'error';
         setMessage(els.formMessage, humanError(err), true);
         return false;
       })
       .then(function (ok) {
+        if (opts.blockUi) dayBlockUi = false;
+        syncLoadProgress();
         setRefreshing(false);
         refreshPromise = null;
         return ok;
@@ -1747,6 +1886,8 @@
   function showDemo(date) {
     const d = date || currentDate();
     const saved = loadMine(d);
+    loadState.day = 'ready';
+    dayBlockUi = false;
     applyPayload({
       ok: true,
       version: appVersion,
@@ -1773,6 +1914,7 @@
       counts: { '必要': 1, '不要': 1, total: 2 }
     });
     setMessage(els.formMessage, 'デモ表示中（API_URL 未設定）', true);
+    syncLoadProgress();
     if (!bootActive) scheduleWeekLoad();
   }
 
@@ -1814,43 +1956,27 @@
   setupPullToRefresh();
 
   async function bootLoad() {
-    document.body.classList.add('is-booting');
-    setBootProgress(0, '読み込み中…');
+    bootActive = true;
+    dayBlockUi = true;
+    loadState.day = 'loading';
+    loadState.schedule = 'pending';
+    loadState.past = 'pending';
+    loadProgress.schedule = 0;
+    loadProgress.past = 0;
+    syncLoadProgress();
     try {
       if (!isConfigured()) {
         showDemo();
-        setBootProgress(1, '予定を準備中…');
-        await loadWeekSchedule({
-          onItem: function (done, total) {
-            setBootProgress(1 + done, '予定を準備中… (' + done + '/' + total + ')');
-          }
-        });
-        await loadPastWeek({
-          onItem: function (done, total) {
-            setBootProgress(1 + SCHEDULE_DAYS + done, '過去の記録を準備中… (' + done + '/' + total + ')');
-          }
-        });
         return;
       }
 
-      const ok = await softRefresh();
-      setBootProgress(1, ok ? '予定を読み込み中…' : '本日の読み込みに失敗しました');
+      const ok = await softRefresh({ blockUi: true });
       if (!ok && !state.day) {
         els.date.textContent = '読み込みに失敗しました';
       }
-      await loadWeekSchedule({
-        onItem: function (done, total) {
-          setBootProgress(1 + done, '予定を読み込み中… (' + done + '/' + total + ')');
-        }
-      });
-      await loadPastWeek({
-        onItem: function (done, total) {
-          setBootProgress(1 + SCHEDULE_DAYS + done, '過去の記録を読み込み中… (' + done + '/' + total + ')');
-        }
-      });
-      setBootProgress(BOOT_TOTAL, 'まもなく表示します');
     } finally {
-      hideBootLoading();
+      finishBootDayLoad();
+      startBackgroundLoads();
     }
   }
 
