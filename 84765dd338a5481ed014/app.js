@@ -587,7 +587,24 @@
       width = rect.width * scaleX;
       height = rect.height * scaleY;
     }
-    const scale = pressed ? 1.24 : 1;
+    const scale = pressed ? 1.56 : 1;
+    if (pressed) {
+      const barRect = bar.getBoundingClientRect();
+      const currentBarScale = bar.offsetWidth ? barRect.width / bar.offsetWidth : 1;
+      const targetBarScale = currentBarScale < 1.04 ? 1.08 : currentBarScale;
+      const grow = targetBarScale / currentBarScale;
+      const centerX = barRect.left + barRect.width / 2;
+      const growX = width * (scale - 1) / 2;
+      const margin = 4;
+      let visualLeft = barRect.left + (left - growX) * currentBarScale;
+      let visualRight = barRect.left + (left + width + growX) * currentBarScale;
+      visualLeft = centerX + (visualLeft - centerX) * grow;
+      visualRight = centerX + (visualRight - centerX) * grow;
+      if (visualLeft < margin) left += (margin - visualLeft) / targetBarScale;
+      if (visualRight > window.innerWidth - margin) {
+        left -= (visualRight - (window.innerWidth - margin)) / targetBarScale;
+      }
+    }
     thumb.style.width = width + 'px';
     thumb.style.height = height + 'px';
     thumb.style.transform = 'translate(' + left + 'px, ' + top + 'px) scale(' + scale + ')';
