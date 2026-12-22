@@ -541,6 +541,24 @@
       : tab;
   }
 
+  function layoutBoxIn(el, ancestor) {
+    let left = 0;
+    let top = 0;
+    let node = el;
+    while (node && node !== ancestor) {
+      left += node.offsetLeft;
+      top += node.offsetTop;
+      node = node.offsetParent;
+    }
+    if (node !== ancestor) return null;
+    return {
+      left: left,
+      top: top,
+      width: el.offsetWidth,
+      height: el.offsetHeight
+    };
+  }
+
   function syncTabThumb(tab) {
     const bar = document.querySelector('.tabs');
     const thumb = bar && bar.querySelector('.tabs__thumb');
@@ -549,14 +567,26 @@
     const target = tabThumbTarget(active);
     const pressed = bar.classList.contains('is-pressed') &&
       !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const barRect = bar.getBoundingClientRect();
-    const rect = target.getBoundingClientRect();
-    const scaleX = barRect.width ? bar.offsetWidth / barRect.width : 1;
-    const scaleY = barRect.height ? bar.offsetHeight / barRect.height : 1;
-    const left = (rect.left - barRect.left) * scaleX;
-    const top = (rect.top - barRect.top) * scaleY;
-    const width = rect.width * scaleX;
-    const height = rect.height * scaleY;
+    const box = layoutBoxIn(target, bar);
+    let left;
+    let top;
+    let width;
+    let height;
+    if (box) {
+      left = box.left;
+      top = box.top;
+      width = box.width;
+      height = box.height;
+    } else {
+      const barRect = bar.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const scaleX = barRect.width ? bar.offsetWidth / barRect.width : 1;
+      const scaleY = barRect.height ? bar.offsetHeight / barRect.height : 1;
+      left = (rect.left - barRect.left) * scaleX;
+      top = (rect.top - barRect.top) * scaleY;
+      width = rect.width * scaleX;
+      height = rect.height * scaleY;
+    }
     const scale = pressed ? 1.24 : 1;
     thumb.style.width = width + 'px';
     thumb.style.height = height + 'px';

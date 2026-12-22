@@ -455,9 +455,9 @@ body.is-loading-day .shell {
   border: 0;
   background: transparent;
   overflow: visible;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateY(0) scale(1);
   transform-origin: 50% 80%;
-  transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tabs.is-pressed {
@@ -479,6 +479,7 @@ body.is-loading-day .shell {
     inset 0 -1px 0 rgba(0, 0, 0, 0.18);
   backdrop-filter: blur(22px) saturate(1.45);
   -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  transition: box-shadow 0.55s ease;
   pointer-events: none;
 }
 
@@ -498,13 +499,13 @@ body.is-loading-day .shell {
   transform: translate(0, 0);
   transform-origin: 50% 50%;
   transition:
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.58s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.2s ease,
-    background 0.18s ease,
-    box-shadow 0.18s ease;
+    background 0.45s ease,
+    box-shadow 0.45s ease;
   pointer-events: none;
 }
 
@@ -522,12 +523,12 @@ body.is-loading-day .shell {
     0 0 0 1.5px rgba(var(--accent-rgb), 0.48),
     0 10px 22px rgba(0, 0, 0, 0.28);
   transition:
-    transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
-    width 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
-    height 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
-    border-radius 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
-    background 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.45s ease,
+    box-shadow 0.45s ease;
 }
 
 .tabs.is-ready .tabs__thumb {
@@ -566,12 +567,12 @@ body.is-loading-day .shell {
   width: 1.45rem;
   height: 1.45rem;
   color: currentColor;
-  transition: transform 0.18s ease;
+  transition: transform 0.45s ease;
 }
 
 .tab span,
 .tab__fab {
-  transition: transform 0.18s ease;
+  transition: transform 0.45s ease;
 }
 
 .tab.is-pressing .icon,
@@ -1467,6 +1468,7 @@ details summary::-webkit-details-marker {
   .tabs.is-pressed,
   .tabs__thumb,
   .tabs.is-pressed .tabs__thumb,
+  .tabs__glass,
   .tab .icon,
   .tab span,
   .tab__fab {
@@ -1474,7 +1476,7 @@ details summary::-webkit-details-marker {
   }
 
   .tabs.is-pressed {
-    transform: translateX(-50%);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
 
   .tab.is-pressing .icon,
