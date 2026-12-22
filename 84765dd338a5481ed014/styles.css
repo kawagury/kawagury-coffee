@@ -458,6 +458,9 @@ body.is-loading-day .shell {
   transform: translateX(-50%) translateY(0) scale(1);
   transform-origin: 50% 80%;
   transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .tabs.is-pressed {
@@ -806,6 +809,7 @@ input[type="date"] {
   background: var(--field);
   color: var(--ink);
   font: inherit;
+  font-size: 16px;
   color-scheme: dark;
 }
 
@@ -1318,6 +1322,7 @@ details summary::-webkit-details-marker {
 
 .org-row select {
   font: inherit;
+  font-size: 16px;
   color: var(--ink);
   background: var(--field);
   border: 1px solid var(--line);
