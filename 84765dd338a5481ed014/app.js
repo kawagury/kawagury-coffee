@@ -445,8 +445,48 @@
     saveMine(state.day.date, state.mine);
   }
 
+  function selectTab(name) {
+    const tabs = document.querySelectorAll('.tab');
+    Array.prototype.forEach.call(tabs, function (tab) {
+      const selected = tab.getAttribute('data-tab') === name;
+      tab.classList.toggle('is-active', selected);
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (panel) {
+      panel.hidden = panel.getAttribute('data-tab') !== name;
+    });
+  }
+
   function openPanel(panel) {
-    if (panel) panel.open = true;
+    if (!panel) return;
+    const tab = panel.getAttribute('data-tab');
+    if (tab) selectTab(tab);
+  }
+
+  function setupTabs() {
+    const tablist = document.querySelector('.tabs');
+    if (!tablist) return;
+    tablist.addEventListener('click', function (event) {
+      const tab = event.target.closest('.tab');
+      if (!tab) return;
+      selectTab(tab.getAttribute('data-tab'));
+    });
+    tablist.addEventListener('keydown', function (event) {
+      const tabs = Array.prototype.slice.call(tablist.querySelectorAll('.tab'));
+      const current = tabs.indexOf(document.activeElement);
+      if (current < 0) return;
+      let next = current;
+      if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      selectTab(tabs[next].getAttribute('data-tab'));
+    });
+    selectTab('form');
   }
 
   function renderFormMode() {
@@ -941,8 +981,7 @@
       showDemo(date);
       if (previous !== date) {
         emphasizeDateSwitch();
-        openPanel(els.formPanel);
-        openPanel(els.listPanel);
+        selectTab(isPastDate(date) ? 'list' : 'form');
       }
       return;
     }
@@ -951,8 +990,7 @@
       await refresh(date);
       if (previous !== date) {
         emphasizeDateSwitch();
-        openPanel(els.formPanel);
-        openPanel(els.listPanel);
+        selectTab(isPastDate(date) ? 'list' : 'form');
         const closed = state.day && state.day.status === 'お休み';
         if (date === todayJst()) {
           setMessage(
@@ -1714,5 +1752,6 @@
   els.orgDate.value = currentDate();
   renderVersion();
   lastResumeRefreshAt = Date.now();
+  setupTabs();
   bootLoad();
 })();
