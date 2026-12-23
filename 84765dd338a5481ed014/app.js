@@ -885,6 +885,14 @@
     }
   }
 
+  function syncBrandOffset() {
+    const brand = document.querySelector('.brand');
+    const shell = document.querySelector('.shell');
+    if (!brand || !shell) return;
+    const gap = parseFloat(getComputedStyle(shell).rowGap || getComputedStyle(shell).gap) || 20;
+    document.documentElement.style.setProperty('--brand-offset', (brand.offsetHeight + gap) + 'px');
+  }
+
   function renderDay(day) {
     if (!day) return;
     const isToday = day.date === todayJst();
@@ -980,6 +988,7 @@
                 msg.indexOf('過去') !== -1)) {
       setMessage(els.formMessage, '');
     }
+    syncBrandOffset();
   }
 
   function renderCounts(counts) {
@@ -2165,5 +2174,14 @@
   renderVersion();
   lastResumeRefreshAt = Date.now();
   setupTabs();
+  syncBrandOffset();
+  window.addEventListener('resize', syncBrandOffset);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncBrandOffset);
+  }
+  if (window.ResizeObserver) {
+    const brand = document.querySelector('.brand');
+    if (brand) new ResizeObserver(syncBrandOffset).observe(brand);
+  }
   bootLoad();
 })();
