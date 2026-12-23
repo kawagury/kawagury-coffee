@@ -221,37 +221,37 @@ body.is-loading-day .shell {
   width: min(640px, calc(100% - 2rem));
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 0 calc(9.6rem + env(safe-area-inset-bottom, 0px));
+  padding: var(--brand-offset, 11rem) 0 calc(9.6rem + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 1.25rem;
   min-width: 0;
-  overflow-x: clip;
   animation: rise 0.7s ease both;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
 .brand {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 50%;
   z-index: 15;
-  margin: 0 -0.15rem 0;
+  box-sizing: border-box;
+  width: min(640px, calc(100% - 2rem));
+  margin: 0;
   padding: calc(2.15rem + env(safe-area-inset-top, 0px)) 0.15rem 0.5rem;
+  transform: translateX(-50%);
   background-color: var(--bg0);
   background-image:
     radial-gradient(900px 500px at 10% -10%, rgba(var(--accent-rgb), 0.22), transparent 60%),
     radial-gradient(700px 480px at 100% 0%, var(--glow), transparent 55%),
     linear-gradient(165deg, var(--grad1) 0%, var(--grad2) 48%, var(--grad3) 100%);
-  background-attachment: fixed;
   background-repeat: no-repeat;
   border-bottom: 1px solid rgba(var(--ink-rgb), 0.08);
 }
@@ -1438,6 +1438,7 @@ details summary::-webkit-details-marker {
   }
 
   .brand {
+    width: min(100% - 1.25rem, 640px);
     padding-top: calc(2.1rem + env(safe-area-inset-top, 0px));
   }
 
