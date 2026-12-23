@@ -560,11 +560,11 @@
   }
 
   const TAB_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-  const TAB_RELEASE_EASE = 'cubic-bezier(0.42, 0, 0.58, 1)';
   const TAB_PRESS_MS = 720;
   const TAB_RELEASE_MS = 1100;
   const THUMB_PRESS_MS = 700;
-  const THUMB_RELEASE_MS = 1100;
+  const THUMB_RELEASE_MS = 1000;
+  let pressedTab = null;
   let tabThumbMotionReady = false;
 
   function tabMotionReduced() {
@@ -578,12 +578,12 @@
     });
   }
 
-  function playTabAnimation(el, keyframes, duration, easing) {
+  function playTabAnimation(el, keyframes, duration) {
     if (!el || tabMotionReduced() || !el.animate || !duration) return;
     stopTabAnimations(el);
     el.animate(keyframes, {
       duration: duration,
-      easing: easing || TAB_EASE,
+      easing: TAB_EASE,
       fill: 'none'
     });
   }
@@ -666,7 +666,7 @@
           height: thumb.style.height,
           borderRadius: getComputedStyle(thumb).borderRadius
         }
-      ], options.duration || THUMB_RELEASE_MS, options.easing || TAB_RELEASE_EASE);
+      ], options.duration || THUMB_RELEASE_MS);
     }
   }
 
@@ -690,21 +690,20 @@
     motionFrom.forEach(function (item) {
       stopTabAnimations(item.el);
     });
-    syncTabThumb(pressed ? tab : null, {
+    syncTabThumb(tab || null, {
       animate: animate,
-      duration: pressed ? THUMB_PRESS_MS : THUMB_RELEASE_MS,
-      easing: pressed ? TAB_EASE : TAB_RELEASE_EASE
+      duration: pressed ? THUMB_PRESS_MS : THUMB_RELEASE_MS
     });
     if (!animate) return;
     playTabAnimation(bar, [
       { transform: fromBar },
       { transform: getComputedStyle(bar).transform }
-    ], pressed ? TAB_PRESS_MS : TAB_RELEASE_MS, pressed ? TAB_EASE : TAB_RELEASE_EASE);
+    ], pressed ? TAB_PRESS_MS : TAB_RELEASE_MS);
     motionFrom.forEach(function (item) {
       playTabAnimation(item.el, [
         { transform: item.transform },
         { transform: getComputedStyle(item.el).transform }
-      ], pressed ? 500 : TAB_RELEASE_MS, pressed ? TAB_EASE : TAB_RELEASE_EASE);
+      ], pressed ? 500 : 900);
     });
   }
 
@@ -722,8 +721,7 @@
     window.scrollTo(0, 0);
     syncTabThumb(null, {
       animate: tabThumbMotionReady,
-      duration: THUMB_RELEASE_MS,
-      easing: TAB_RELEASE_EASE
+      duration: THUMB_RELEASE_MS
     });
     syncLoadProgress();
   }
@@ -740,10 +738,15 @@
     tablist.addEventListener('pointerdown', function (event) {
       const tab = event.target.closest('.tab');
       if (!tab || event.button) return;
+      pressedTab = tab;
       setTabPressed(tab, true);
     });
-    function releaseTabPress() {
-      setTabPressed(null, false);
+    function releaseTabPress(event) {
+      const tab = pressedTab;
+      pressedTab = null;
+      const endedOnTab = event && event.type === 'pointerup' && event.target &&
+        event.target.closest && event.target.closest('.tab') === tab;
+      setTabPressed(endedOnTab ? tab : null, false);
     }
     window.addEventListener('pointerup', releaseTabPress);
     window.addEventListener('pointercancel', releaseTabPress);
