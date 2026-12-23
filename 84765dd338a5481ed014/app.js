@@ -559,11 +559,52 @@
     };
   }
 
-  function syncTabThumb(tab) {
+  const TAB_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const TAB_PRESS_MS = 720;
+  const TAB_RELEASE_MS = 1100;
+  const THUMB_PRESS_MS = 700;
+  const THUMB_RELEASE_MS = 1000;
+  let tabThumbMotionReady = false;
+
+  function tabMotionReduced() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function stopTabAnimations(el) {
+    if (!el || !el.getAnimations) return;
+    Array.prototype.forEach.call(el.getAnimations(), function (anim) {
+      anim.cancel();
+    });
+  }
+
+  function playTabAnimation(el, keyframes, duration) {
+    if (!el || tabMotionReduced() || !el.animate || !duration) return;
+    stopTabAnimations(el);
+    el.animate(keyframes, {
+      duration: duration,
+      easing: TAB_EASE,
+      fill: 'none'
+    });
+  }
+
+  function snapshotTabThumb(thumb) {
+    const style = getComputedStyle(thumb);
+    return {
+      transform: style.transform,
+      width: style.width,
+      height: style.height,
+      borderRadius: style.borderRadius
+    };
+  }
+
+  function syncTabThumb(tab, options) {
     const bar = document.querySelector('.tabs');
     const thumb = bar && bar.querySelector('.tabs__thumb');
     const active = tab || (bar && bar.querySelector('.tab.is-pressing')) || (bar && bar.querySelector('.tab.is-active'));
     if (!bar || !thumb || !active) return;
+    const animate = Boolean(options && options.animate) && tabThumbMotionReady && !tabMotionReduced();
+    const from = animate ? snapshotTabThumb(thumb) : null;
+    stopTabAnimations(thumb);
     const target = tabThumbTarget(active);
     const pressed = bar.classList.contains('is-pressed') &&
       !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -610,16 +651,59 @@
     thumb.style.transform = 'translate(' + left + 'px, ' + top + 'px) scale(' + scale + ')';
     thumb.classList.toggle('is-round', target !== active);
     bar.classList.add('is-ready');
+    if (animate && from) {
+      playTabAnimation(thumb, [
+        {
+          transform: from.transform,
+          width: from.width,
+          height: from.height,
+          borderRadius: from.borderRadius
+        },
+        {
+          transform: thumb.style.transform,
+          width: thumb.style.width,
+          height: thumb.style.height,
+          borderRadius: getComputedStyle(thumb).borderRadius
+        }
+      ], options.duration || THUMB_RELEASE_MS);
+    }
+  }
+
+  function tabPressMotionNodes(bar) {
+    return Array.prototype.slice.call(bar.querySelectorAll('.tab .icon, .tab span, .tab__fab'));
   }
 
   function setTabPressed(tab, pressed) {
     const bar = document.querySelector('.tabs');
     if (!bar) return;
+    const animate = tabThumbMotionReady && !tabMotionReduced();
+    const fromBar = getComputedStyle(bar).transform;
+    const motionFrom = tabPressMotionNodes(bar).map(function (el) {
+      return { el: el, transform: getComputedStyle(el).transform };
+    });
     Array.prototype.forEach.call(bar.querySelectorAll('.tab'), function (item) {
       item.classList.toggle('is-pressing', Boolean(pressed) && item === tab);
     });
     bar.classList.toggle('is-pressed', Boolean(pressed));
-    syncTabThumb(pressed ? tab : null);
+    stopTabAnimations(bar);
+    motionFrom.forEach(function (item) {
+      stopTabAnimations(item.el);
+    });
+    syncTabThumb(pressed ? tab : null, {
+      animate: animate,
+      duration: pressed ? THUMB_PRESS_MS : THUMB_RELEASE_MS
+    });
+    if (!animate) return;
+    playTabAnimation(bar, [
+      { transform: fromBar },
+      { transform: getComputedStyle(bar).transform }
+    ], pressed ? TAB_PRESS_MS : TAB_RELEASE_MS);
+    motionFrom.forEach(function (item) {
+      playTabAnimation(item.el, [
+        { transform: item.transform },
+        { transform: getComputedStyle(item.el).transform }
+      ], pressed ? 500 : 900);
+    });
   }
 
   function selectTab(name) {
@@ -634,7 +718,10 @@
       panel.hidden = panel.getAttribute('data-tab') !== name;
     });
     window.scrollTo(0, 0);
-    syncTabThumb();
+    syncTabThumb(null, {
+      animate: tabThumbMotionReady,
+      duration: THUMB_RELEASE_MS
+    });
     syncLoadProgress();
   }
 
@@ -677,9 +764,14 @@
       selectTab(tabs[next].getAttribute('data-tab'));
     });
     selectTab('form');
-    window.addEventListener('resize', syncTabThumb);
+    tabThumbMotionReady = true;
+    window.addEventListener('resize', function () {
+      syncTabThumb();
+    });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(syncTabThumb);
+      document.fonts.ready.then(function () {
+        syncTabThumb();
+      });
     }
   }
 
