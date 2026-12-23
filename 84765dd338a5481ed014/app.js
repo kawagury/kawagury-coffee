@@ -560,10 +560,11 @@
   }
 
   const TAB_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const TAB_RELEASE_EASE = 'cubic-bezier(0.42, 0, 0.58, 1)';
   const TAB_PRESS_MS = 720;
   const TAB_RELEASE_MS = 1100;
   const THUMB_PRESS_MS = 700;
-  const THUMB_RELEASE_MS = 1000;
+  const THUMB_RELEASE_MS = 1100;
   let tabThumbMotionReady = false;
 
   function tabMotionReduced() {
@@ -577,12 +578,12 @@
     });
   }
 
-  function playTabAnimation(el, keyframes, duration) {
+  function playTabAnimation(el, keyframes, duration, easing) {
     if (!el || tabMotionReduced() || !el.animate || !duration) return;
     stopTabAnimations(el);
     el.animate(keyframes, {
       duration: duration,
-      easing: TAB_EASE,
+      easing: easing || TAB_EASE,
       fill: 'none'
     });
   }
@@ -665,7 +666,7 @@
           height: thumb.style.height,
           borderRadius: getComputedStyle(thumb).borderRadius
         }
-      ], options.duration || THUMB_RELEASE_MS);
+      ], options.duration || THUMB_RELEASE_MS, options.easing || TAB_RELEASE_EASE);
     }
   }
 
@@ -691,18 +692,19 @@
     });
     syncTabThumb(pressed ? tab : null, {
       animate: animate,
-      duration: pressed ? THUMB_PRESS_MS : THUMB_RELEASE_MS
+      duration: pressed ? THUMB_PRESS_MS : THUMB_RELEASE_MS,
+      easing: pressed ? TAB_EASE : TAB_RELEASE_EASE
     });
     if (!animate) return;
     playTabAnimation(bar, [
       { transform: fromBar },
       { transform: getComputedStyle(bar).transform }
-    ], pressed ? TAB_PRESS_MS : TAB_RELEASE_MS);
+    ], pressed ? TAB_PRESS_MS : TAB_RELEASE_MS, pressed ? TAB_EASE : TAB_RELEASE_EASE);
     motionFrom.forEach(function (item) {
       playTabAnimation(item.el, [
         { transform: item.transform },
         { transform: getComputedStyle(item.el).transform }
-      ], pressed ? 500 : 900);
+      ], pressed ? 500 : TAB_RELEASE_MS, pressed ? TAB_EASE : TAB_RELEASE_EASE);
     });
   }
 
@@ -720,7 +722,8 @@
     window.scrollTo(0, 0);
     syncTabThumb(null, {
       animate: tabThumbMotionReady,
-      duration: THUMB_RELEASE_MS
+      duration: THUMB_RELEASE_MS,
+      easing: TAB_RELEASE_EASE
     });
     syncLoadProgress();
   }
