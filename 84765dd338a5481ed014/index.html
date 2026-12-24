@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.16.10" />
+  <link rel="stylesheet" href="styles.css?v=1.16.11" />
 </head>
 <body class="is-loading-day">
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -242,6 +242,20 @@
           </span>
         </label>
         <p class="hint">締切後も書けますが、一覧に「遅れ」と出ます。未設定時の既定は 12:50 です。</p>
+        <div id="org-count" class="org-count" hidden>
+          <label>
+            名前
+            <input id="org-name" type="text" maxlength="40" autocomplete="nickname" placeholder="山田" />
+          </label>
+          <fieldset>
+            <legend>管理者も頭数に含める</legend>
+            <div class="status-row">
+              <label class="choice"><input type="radio" name="org-include" value="必要" /> 含める</label>
+              <label class="choice"><input type="radio" name="org-include" value="不要" /> 含めない</label>
+            </div>
+          </fieldset>
+          <p class="hint">含めると一覧に「必要」、含めないときは「不要」として入ります。要否を送れる日だけ追加します。</p>
+        </div>
         <button type="button" id="org-set-day" class="secondary-btn">この日を反映</button>
       </div>
 
@@ -305,8 +319,8 @@
     </button>
   </nav>
 
-  <script src="version.js?v=1.16.10"></script>
-  <script src="config.js?v=1.16.10"></script>
-  <script src="app.js?v=1.16.10"></script>
+  <script src="version.js?v=1.16.11"></script>
+  <script src="config.js?v=1.16.11"></script>
+  <script src="app.js?v=1.16.11"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
   const apiUrl = (config.API_URL || '').trim();
   const STORAGE_PREFIX = 'kawagury-drip:';
   const STATUS_SEEN_KEY = STORAGE_PREFIX + 'status-seen';
+  const NAME_KEY = STORAGE_PREFIX + 'name';
   const HISTORY_DAYS = 60;
   const SCHEDULE_DAYS = 7;
   const PAST_DAYS = 7;
@@ -57,6 +58,8 @@
     orgPin: document.getElementById('org-pin'),
     orgDate: document.getElementById('org-date'),
     orgDeadline: document.getElementById('org-deadline'),
+    orgCount: document.getElementById('org-count'),
+    orgName: document.getElementById('org-name'),
     orgSetDay: document.getElementById('org-set-day'),
     orgNewPin: document.getElementById('org-new-pin'),
     orgNewPinConfirm: document.getElementById('org-new-pin-confirm'),
@@ -153,6 +156,75 @@
 
   function clearMine(date) {
     localStorage.removeItem(storageKey(date));
+  }
+
+  function loadRememberedName() {
+    try {
+      return String(localStorage.getItem(NAME_KEY) || '').trim();
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function saveRememberedName(name) {
+    const value = String(name || '').trim();
+    if (!value) return;
+    try {
+      localStorage.setItem(NAME_KEY, value);
+    } catch (err) {}
+  }
+
+  function prefillNameInput(input) {
+    if (!input || input.dataset.nameTouched === '1' || input.value.trim()) return;
+    const name = loadRememberedName();
+    if (name) input.value = name;
+  }
+
+  function orgCountApplies() {
+    const statusInput = document.querySelector('input[name="day-status"]:checked');
+    const date = (els.orgDate && els.orgDate.value) || currentDate();
+    return Boolean(statusInput && statusInput.value === '営業中' && date && !isPastDate(date));
+  }
+
+  function syncOrgCountFields() {
+    if (!els.orgCount) return;
+    const show = orgCountApplies();
+    els.orgCount.hidden = !show;
+    if (show) prefillNameInput(els.orgName);
+  }
+
+  async function syncAdminCount(date, name, need) {
+    const mine = loadMine(date);
+    let data;
+    if (mine && mine.id && mine.editToken) {
+      data = await api('selfUpdate', {
+        id: mine.id,
+        editToken: mine.editToken,
+        name: name,
+        need: need,
+        note: mine.note || '',
+        date: date
+      });
+    } else {
+      data = await api('add', {
+        name: name,
+        need: need,
+        note: '',
+        date: date
+      });
+    }
+    if (data && data.id && data.editToken) {
+      saveMine(date, {
+        id: data.id,
+        editToken: data.editToken,
+        name: (data.mine && data.mine.name) || name,
+        need: (data.mine && data.mine.need) || need,
+        note: (data.mine && data.mine.note) || '',
+        date: date
+      });
+    }
+    saveRememberedName(name);
+    return data;
   }
 
   function setViewDate(date) {
@@ -843,6 +915,8 @@
         'input[name="need"][value="' + (state.mine.need || '必要') + '"]'
       );
       if (needRadio) needRadio.checked = true;
+    } else {
+      prefillNameInput(els.name);
     }
 
     els.formPanel.classList.remove('is-disabled');
@@ -956,6 +1030,7 @@
       }
     );
     if (els.orgDeadline) els.orgDeadline.value = deadline;
+    syncOrgCountFields();
 
     renderFormMode();
     renderHistory();
@@ -1217,6 +1292,8 @@
       if (els.orgNewPinConfirm) els.orgNewPinConfirm.value = '';
       clearHistoryUi();
       renderOrganizerActions([]);
+    } else {
+      syncOrgCountFields();
     }
   }
 
@@ -1934,8 +2011,12 @@
         });
       }
       applyPayload(data);
+      saveRememberedName(name);
+      if (els.name) els.name.dataset.nameTouched = '';
       if (past) {
         els.form.reset();
+        if (els.name) els.name.dataset.nameTouched = '';
+        prefillNameInput(els.name);
         loadPastWeek();
       }
       setMessage(
@@ -1972,6 +2053,8 @@
       state.mine = null;
       applyPayload(data);
       els.form.reset();
+      if (els.name) els.name.dataset.nameTouched = '';
+      prefillNameInput(els.name);
       const needDefault = els.form.querySelector('input[name="need"][value="必要"]');
       if (needDefault) needDefault.checked = true;
       setMessage(els.formMessage, '取り消しました');
@@ -2035,6 +2118,17 @@
     }
     const status = statusInput.value;
     const deadline = normalizeDeadline(els.orgDeadline && els.orgDeadline.value);
+    const countApplies = status === '営業中' && !isPastDate(date);
+    const includeInput = document.querySelector('input[name="org-include"]:checked');
+    const adminName = els.orgName ? els.orgName.value.trim() : '';
+    if (countApplies && !includeInput) {
+      setMessage(els.orgMessage, '管理者を頭数に含めるか選んでください', true);
+      return;
+    }
+    if (countApplies && !adminName) {
+      setMessage(els.orgMessage, '名前を入力してください', true);
+      return;
+    }
     setMessage(els.orgMessage, '反映中…');
     try {
       const data = await api('setDay', {
@@ -2044,9 +2138,32 @@
         pin: pin
       });
       applyPayload(data);
+      let countNote = '';
+      if (countApplies) {
+        try {
+          const countData = await syncAdminCount(date, adminName, includeInput.value);
+          if (countData) applyPayload(countData);
+          if (els.name && currentDate() === date) {
+            els.name.value = adminName;
+            els.name.dataset.nameTouched = '';
+          }
+          countNote = includeInput.value === '必要'
+            ? '。一覧に必要として入れました'
+            : '。一覧に不要として入れました';
+        } catch (countErr) {
+          setMessage(
+            els.orgMessage,
+            formatDateJa(date) + ' は反映しましたが、一覧への追加に失敗しました。' + humanError(countErr),
+            true
+          );
+          loadHistory(true);
+          scheduleWeekLoad();
+          return;
+        }
+      }
       setMessage(
         els.orgMessage,
-        formatDateJa(date) + ' を「' + status + '」（締切 ' + deadline + '）にしました'
+        formatDateJa(date) + ' を「' + status + '」（締切 ' + deadline + '）にしました' + countNote
       );
       loadHistory(true);
       scheduleWeekLoad();
@@ -2201,6 +2318,21 @@
   }
 
   els.orgDate.value = currentDate();
+  prefillNameInput(els.name);
+  if (els.name) {
+    els.name.addEventListener('input', function () {
+      els.name.dataset.nameTouched = '1';
+    });
+  }
+  if (els.orgName) {
+    els.orgName.addEventListener('input', function () {
+      els.orgName.dataset.nameTouched = '1';
+    });
+  }
+  if (els.orgDate) els.orgDate.addEventListener('change', syncOrgCountFields);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="day-status"]'), function (input) {
+    input.addEventListener('change', syncOrgCountFields);
+  });
   renderVersion();
   lastResumeRefreshAt = Date.now();
   setupTabs();
