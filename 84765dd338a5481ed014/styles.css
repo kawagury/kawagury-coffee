@@ -1127,11 +1127,16 @@ button:disabled {
 
 .day-admin,
 .pin-admin,
-.history-admin {
+.history-admin,
+.org-count {
   display: grid;
   gap: 0.85rem;
   min-width: 0;
   padding-top: 0.25rem;
+}
+
+.org-count[hidden] {
+  display: none;
 }
 
 .pin-admin,
