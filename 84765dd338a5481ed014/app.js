@@ -41,6 +41,8 @@
     list: document.getElementById('entry-list'),
     empty: document.getElementById('list-empty'),
     counts: document.getElementById('counts'),
+    listTab: document.getElementById('tab-list'),
+    listBadge: document.getElementById('list-badge'),
     schedulePanel: document.getElementById('schedule-panel'),
     schedule: document.getElementById('week-schedule'),
     scheduleEmpty: document.getElementById('schedule-empty'),
@@ -671,7 +673,7 @@
   }
 
   function tabPressMotionNodes(bar) {
-    return Array.prototype.slice.call(bar.querySelectorAll('.tab .icon, .tab span, .tab__fab'));
+    return Array.prototype.slice.call(bar.querySelectorAll('.tab > .icon, .tab > span, .tab__fab'));
   }
 
   function setTabPressed(tab, pressed) {
@@ -997,7 +999,25 @@
     syncBrandOffset();
   }
 
+  function listWriteCount(counts) {
+    if (!counts) return 0;
+    if (state.day && isCommentOnlyDay(state.day) && state.day.status === 'お休み') {
+      return Number(counts['コメント'] || counts.total || 0);
+    }
+    return Number(counts.total || 0);
+  }
+
+  function renderListBadge(counts) {
+    if (!els.listBadge || !els.listTab) return;
+    const count = listWriteCount(counts);
+    const show = count > 0;
+    els.listBadge.hidden = !show;
+    els.listBadge.textContent = count > 99 ? '99+' : String(count);
+    els.listTab.setAttribute('aria-label', show ? '一覧、書き込み ' + count + '件' : '一覧');
+  }
+
   function renderCounts(counts) {
+    renderListBadge(counts);
     if (!counts) {
       els.counts.textContent = '';
       return;

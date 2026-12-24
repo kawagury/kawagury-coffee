@@ -565,6 +565,35 @@ body.is-loading-day .shell {
   transition: none;
 }
 
+.tab__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.tab__badge {
+  position: absolute;
+  top: -0.42rem;
+  right: -0.62rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.24rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.05rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg0);
+  pointer-events: none;
+}
+
+.tab__badge[hidden] {
+  display: none;
+}
+
 .tab span,
 .tab__fab {
   transition: none;
@@ -573,6 +602,15 @@ body.is-loading-day .shell {
 .tab.is-pressing .icon,
 .tab.is-pressing span {
   transform: scale(0.84);
+}
+
+.tab.is-pressing .tab__icon {
+  transform: scale(0.84);
+}
+
+.tab.is-pressing .tab__icon .icon,
+.tab.is-pressing .tab__icon span {
+  transform: none;
 }
 
 .tab--primary.is-pressing .tab__fab {
@@ -1479,6 +1517,7 @@ details summary::-webkit-details-marker {
 
   .tab.is-pressing .icon,
   .tab.is-pressing span,
+  .tab.is-pressing .tab__icon,
   .tab--primary.is-pressing .tab__fab {
     transform: none;
   }
