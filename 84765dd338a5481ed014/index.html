@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.16.11" />
+  <link rel="stylesheet" href="styles.css?v=1.16.12" />
 </head>
 <body class="is-loading-day">
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -64,6 +64,14 @@
   <div class="atmosphere" aria-hidden="true"></div>
   <div id="pull-indicator" class="pull-indicator" hidden aria-hidden="true">
     <span id="pull-label">ひっぱって更新</span>
+  </div>
+
+  <div id="notice-banner" class="notice-banner" hidden role="status" aria-live="polite">
+    <div class="notice-banner__body">
+      <p class="notice-banner__label" id="notice-banner-label">更新</p>
+      <p class="notice-banner__text" id="notice-banner-text"></p>
+    </div>
+    <button type="button" id="notice-banner-close" class="notice-banner__close" aria-label="通知を閉じる">閉じる</button>
   </div>
 
   <div id="status-modal" class="status-modal" hidden>
@@ -319,8 +327,8 @@
     </button>
   </nav>
 
-  <script src="version.js?v=1.16.11"></script>
-  <script src="config.js?v=1.16.11"></script>
-  <script src="app.js?v=1.16.11"></script>
+  <script src="version.js?v=1.16.12"></script>
+  <script src="config.js?v=1.16.12"></script>
+  <script src="app.js?v=1.16.12"></script>
 </body>
 </html>

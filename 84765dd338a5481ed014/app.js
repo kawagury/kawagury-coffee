@@ -74,7 +74,11 @@
     statusModalStatus: document.getElementById('status-modal-status'),
     statusModalTitle: document.getElementById('status-modal-title'),
     statusModalBody: document.getElementById('status-modal-body'),
-    statusModalClose: document.getElementById('status-modal-close')
+    statusModalClose: document.getElementById('status-modal-close'),
+    noticeBanner: document.getElementById('notice-banner'),
+    noticeBannerLabel: document.getElementById('notice-banner-label'),
+    noticeBannerText: document.getElementById('notice-banner-text'),
+    noticeBannerClose: document.getElementById('notice-banner-close')
   };
 
   let state = {
@@ -528,6 +532,56 @@
   function setMessage(el, text, isError) {
     el.textContent = text || '';
     el.classList.toggle('is-error', Boolean(isError));
+  }
+
+  let noticeTimer = null;
+
+  function hideNotice() {
+    if (noticeTimer) {
+      window.clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    if (!els.noticeBanner) return;
+    els.noticeBanner.hidden = true;
+    els.noticeBanner.classList.remove('is-error', 'is-pending');
+  }
+
+  function showNotice(text, options) {
+    const opts = options || {};
+    if (!els.noticeBanner || !els.noticeBannerText) return;
+    if (!text) {
+      hideNotice();
+      return;
+    }
+    if (noticeTimer) {
+      window.clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    const pending = Boolean(opts.pending);
+    const isError = Boolean(opts.error);
+    els.noticeBanner.hidden = false;
+    els.noticeBanner.classList.toggle('is-error', isError);
+    els.noticeBanner.classList.toggle('is-pending', pending);
+    els.noticeBanner.setAttribute('role', isError ? 'alert' : 'status');
+    if (els.noticeBannerLabel) {
+      els.noticeBannerLabel.textContent = pending ? '更新中' : (isError ? 'できませんでした' : '更新しました');
+    }
+    els.noticeBannerText.textContent = text;
+    if (!pending && !isError) {
+      noticeTimer = window.setTimeout(hideNotice, 4500);
+    }
+  }
+
+  function setActionMessage(el, text, isError) {
+    setMessage(el, text, isError);
+    if (!text) {
+      hideNotice();
+      return;
+    }
+    showNotice(text, {
+      error: Boolean(isError),
+      pending: /中…$/.test(text)
+    });
   }
 
   function iconEl(name) {
@@ -1300,11 +1354,11 @@
   async function unlockOrganizer() {
     const pin = els.orgPin && els.orgPin.value.trim();
     if (!pin) {
-      setMessage(els.orgMessage, 'PIN を入力してください', true);
+      setActionMessage(els.orgMessage, 'PIN を入力してください', true);
       return;
     }
     if (els.orgUnlock) els.orgUnlock.disabled = true;
-    setMessage(els.orgMessage, '確認中…');
+    setActionMessage(els.orgMessage, '確認中…');
     try {
       if (!isConfigured()) {
         setOrgUnlocked(true);
@@ -1317,7 +1371,7 @@
         state.historyLoadedForPin = pin;
         renderHistory();
         renderOrganizerActions(state.entries);
-        setMessage(els.orgMessage, '');
+        setActionMessage(els.orgMessage, '');
         return;
       }
       const data = await api('history', { pin: pin, days: HISTORY_DAYS });
@@ -1327,9 +1381,9 @@
       state.historyLoadedForPin = pin;
       renderHistory();
       renderOrganizerActions(state.entries);
-      setMessage(els.orgMessage, '');
+      setActionMessage(els.orgMessage, '');
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     } finally {
       if (els.orgUnlock) els.orgUnlock.disabled = false;
     }
@@ -1337,7 +1391,7 @@
 
   function lockOrganizer() {
     setOrgUnlocked(false);
-    setMessage(els.orgMessage, '');
+    setActionMessage(els.orgMessage, '');
     if (els.orgPin) els.orgPin.focus();
   }
 
@@ -1371,7 +1425,7 @@
       renderHistory();
     } catch (err) {
       clearHistoryUi();
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   }
 
@@ -1383,6 +1437,7 @@
   }
 
   async function loadHistoryDate(date) {
+    if (state.day && state.day.date !== date) hideNotice();
     setViewDate(date);
     setMessage(els.orgMessage, '読み込み中…');
     try {
@@ -1394,7 +1449,7 @@
       await refresh(date);
       setMessage(els.orgMessage, '');
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   }
 
@@ -1440,6 +1495,7 @@
 
   async function loadScheduleDate(date) {
     const previous = state.day && state.day.date;
+    if (previous && previous !== date) hideNotice();
     setViewDate(date);
     if (!isConfigured()) {
       showDemo(date);
@@ -1488,7 +1544,7 @@
       renderPast(state.past);
     } catch (err) {
       loadState.day = state.day ? 'ready' : 'error';
-      setMessage(els.formMessage, humanError(err), true);
+      setActionMessage(els.formMessage, humanError(err), true);
     } finally {
       dayBlockUi = false;
       syncLoadProgress();
@@ -1774,7 +1830,7 @@
       .then(function () {
         loadState.day = 'ready';
         if (opts.announce) {
-          setMessage(els.formMessage, '最新の状態に更新しました');
+          setActionMessage(els.formMessage, '最新の状態に更新しました');
         }
         if (orgUnlocked && els.orgPin.value.trim()) {
           loadHistory(true);
@@ -1784,7 +1840,7 @@
       })
       .catch(function (err) {
         loadState.day = state.day ? 'ready' : 'error';
-        setMessage(els.formMessage, humanError(err), true);
+        setActionMessage(els.formMessage, humanError(err), true);
         return false;
       })
       .then(function (ok) {
@@ -1913,7 +1969,7 @@
   }
 
   async function updateNeed(id, need) {
-    setMessage(els.orgMessage, '更新中…');
+    setActionMessage(els.orgMessage, '更新中…');
     try {
       const data = await api('update', {
         id: id,
@@ -1922,16 +1978,16 @@
         pin: els.orgPin.value.trim()
       });
       applyPayload(data);
-      setMessage(els.orgMessage, '更新しました');
+      setActionMessage(els.orgMessage, '更新しました');
       loadHistory(true);
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   }
 
   async function removeEntry(id) {
     if (!window.confirm('この行を削除しますか？')) return;
-    setMessage(els.orgMessage, '削除中…');
+    setActionMessage(els.orgMessage, '削除中…');
     try {
       const data = await api('remove', {
         id: id,
@@ -1939,10 +1995,10 @@
         pin: els.orgPin.value.trim()
       });
       applyPayload(data);
-      setMessage(els.orgMessage, '削除しました');
+      setActionMessage(els.orgMessage, '削除しました');
       loadHistory(true);
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   }
 
@@ -1980,17 +2036,17 @@
     const need = commentOnly ? 'コメント' : (needInput ? needInput.value : '必要');
 
     if (!name) {
-      setMessage(els.formMessage, '名前を入力してください', true);
+      setActionMessage(els.formMessage, '名前を入力してください', true);
       return;
     }
     if (commentOnly && !note) {
-      setMessage(els.formMessage, 'コメントを入力してください', true);
+      setActionMessage(els.formMessage, 'コメントを入力してください', true);
       return;
     }
 
     const editing = Boolean(state.mine) && !past;
     els.submit.disabled = true;
-    setMessage(els.formMessage, editing ? '変更中…' : '送信中…');
+    setActionMessage(els.formMessage, editing ? '変更中…' : '送信中…');
     try {
       let data;
       if (editing) {
@@ -2019,14 +2075,14 @@
         prefillNameInput(els.name);
         loadPastWeek();
       }
-      setMessage(
+      setActionMessage(
         els.formMessage,
         editing
           ? (closed ? 'コメントを変更しました' : '変更しました')
           : (commentOnly ? 'コメントを登録しました' : '登録しました')
       );
     } catch (err) {
-      setMessage(els.formMessage, humanError(err), true);
+      setActionMessage(els.formMessage, humanError(err), true);
     } finally {
       els.submit.disabled = false;
     }
@@ -2035,12 +2091,12 @@
   els.cancel.addEventListener('click', async function () {
     if (!state.mine) return;
     if (state.day && isPastDate(state.day.date)) {
-      setMessage(els.formMessage, '過去の日は変更や削除はできません', true);
+      setActionMessage(els.formMessage, '過去の日は変更や削除はできません', true);
       return;
     }
     const closed = state.day && state.day.status === 'お休み';
     if (!window.confirm(closed ? '自分のコメントを取り消しますか？' : '自分の回答を取り消しますか？')) return;
-    setMessage(els.formMessage, '取り消し中…');
+    setActionMessage(els.formMessage, '取り消し中…');
     els.cancel.disabled = true;
     try {
       const date = currentDate();
@@ -2057,16 +2113,16 @@
       prefillNameInput(els.name);
       const needDefault = els.form.querySelector('input[name="need"][value="必要"]');
       if (needDefault) needDefault.checked = true;
-      setMessage(els.formMessage, '取り消しました');
+      setActionMessage(els.formMessage, '取り消しました');
     } catch (err) {
-      setMessage(els.formMessage, humanError(err), true);
+      setActionMessage(els.formMessage, humanError(err), true);
     } finally {
       els.cancel.disabled = false;
     }
   });
 
   els.orgPin.addEventListener('input', function () {
-    setMessage(els.orgMessage, '');
+    setActionMessage(els.orgMessage, '');
   });
 
   els.orgPin.addEventListener('keydown', function (event) {
@@ -2091,6 +2147,7 @@
   els.orgDate.addEventListener('change', function () {
     const date = els.orgDate.value;
     if (!date) return;
+    if (state.day && state.day.date !== date) hideNotice();
     setViewDate(date);
     if (!isConfigured()) {
       showDemo(date);
@@ -2100,20 +2157,20 @@
     refresh(date)
       .then(function () { setMessage(els.orgMessage, ''); })
       .catch(function (err) {
-        setMessage(els.orgMessage, humanError(err), true);
+        setActionMessage(els.orgMessage, humanError(err), true);
       });
   });
 
   els.orgSetDay.addEventListener('click', async function () {
     const pin = els.orgPin.value.trim();
     if (!orgUnlocked || !pin) {
-      setMessage(els.orgMessage, 'PIN を入力してください', true);
+      setActionMessage(els.orgMessage, 'PIN を入力してください', true);
       return;
     }
     const date = els.orgDate.value || currentDate();
     const statusInput = document.querySelector('input[name="day-status"]:checked');
     if (!statusInput) {
-      setMessage(els.orgMessage, '営業中かお休みを選んでください', true);
+      setActionMessage(els.orgMessage, '営業中かお休みを選んでください', true);
       return;
     }
     const status = statusInput.value;
@@ -2122,14 +2179,14 @@
     const includeInput = document.querySelector('input[name="org-include"]:checked');
     const adminName = els.orgName ? els.orgName.value.trim() : '';
     if (countApplies && !includeInput) {
-      setMessage(els.orgMessage, '管理者を頭数に含めるか選んでください', true);
+      setActionMessage(els.orgMessage, '管理者を頭数に含めるか選んでください', true);
       return;
     }
     if (countApplies && !adminName) {
-      setMessage(els.orgMessage, '名前を入力してください', true);
+      setActionMessage(els.orgMessage, '名前を入力してください', true);
       return;
     }
-    setMessage(els.orgMessage, '反映中…');
+    setActionMessage(els.orgMessage, '反映中…');
     try {
       const data = await api('setDay', {
         date: date,
@@ -2151,7 +2208,7 @@
             ? '。一覧に必要として入れました'
             : '。一覧に不要として入れました';
         } catch (countErr) {
-          setMessage(
+          setActionMessage(
             els.orgMessage,
             formatDateJa(date) + ' は反映しましたが、一覧への追加に失敗しました。' + humanError(countErr),
             true
@@ -2161,14 +2218,14 @@
           return;
         }
       }
-      setMessage(
+      setActionMessage(
         els.orgMessage,
         formatDateJa(date) + ' を「' + status + '」（締切 ' + deadline + '）にしました' + countNote
       );
       loadHistory(true);
       scheduleWeekLoad();
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   });
 
@@ -2177,22 +2234,22 @@
     const next = els.orgNewPin.value.trim();
     const confirm = els.orgNewPinConfirm.value.trim();
     if (!orgUnlocked || !pin) {
-      setMessage(els.orgMessage, '先に管理画面を表示してください', true);
+      setActionMessage(els.orgMessage, '先に管理画面を表示してください', true);
       return;
     }
     if (!next) {
-      setMessage(els.orgMessage, '新しい PIN を入力してください', true);
+      setActionMessage(els.orgMessage, '新しい PIN を入力してください', true);
       return;
     }
     if (next !== confirm) {
-      setMessage(els.orgMessage, '新しい PIN の確認が一致しません', true);
+      setActionMessage(els.orgMessage, '新しい PIN の確認が一致しません', true);
       return;
     }
     if (next.length < 4 || next.length > 32 || !/^[0-9A-Za-z_-]+$/.test(next)) {
-      setMessage(els.orgMessage, '新しい PIN は 4〜32 文字の英数字（と _ -）にしてください', true);
+      setActionMessage(els.orgMessage, '新しい PIN は 4〜32 文字の英数字（と _ -）にしてください', true);
       return;
     }
-    setMessage(els.orgMessage, 'PIN 変更中…');
+    setActionMessage(els.orgMessage, 'PIN 変更中…');
     try {
       const data = await api('changePin', {
         pin: pin,
@@ -2205,10 +2262,10 @@
       els.orgNewPinConfirm.value = '';
       state.historyLoadedForPin = next;
       renderOrganizerActions(state.entries);
-      setMessage(els.orgMessage, 'PIN を変更しました。新しい PIN で続行できます');
+      setActionMessage(els.orgMessage, 'PIN を変更しました。新しい PIN で続行できます');
       loadHistory(true);
     } catch (err) {
-      setMessage(els.orgMessage, humanError(err), true);
+      setActionMessage(els.orgMessage, humanError(err), true);
     }
   });
 
@@ -2328,6 +2385,9 @@
     els.orgName.addEventListener('input', function () {
       els.orgName.dataset.nameTouched = '1';
     });
+  }
+  if (els.noticeBannerClose) {
+    els.noticeBannerClose.addEventListener('click', hideNotice);
   }
   if (els.orgDate) els.orgDate.addEventListener('change', syncOrgCountFields);
   Array.prototype.forEach.call(document.querySelectorAll('input[name="day-status"]'), function (input) {
