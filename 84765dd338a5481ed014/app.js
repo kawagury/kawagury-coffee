@@ -999,21 +999,25 @@
     syncBrandOffset();
   }
 
-  function listWriteCount(counts) {
-    if (!counts) return 0;
-    if (state.day && isCommentOnlyDay(state.day) && state.day.status === 'お休み') {
-      return Number(counts['コメント'] || counts.total || 0);
+  function listBadgeInfo(counts) {
+    if (!counts) return { count: 0, label: '書き込み' };
+    const day = state.day;
+    if (day && day.date === todayJst() && day.status !== 'お休み') {
+      return { count: Number(counts['必要'] || 0), label: '必要' };
     }
-    return Number(counts.total || 0);
+    if (day && day.status === 'お休み') {
+      return { count: Number(counts['コメント'] || counts.total || 0), label: 'コメント' };
+    }
+    return { count: Number(counts.total || 0), label: '書き込み' };
   }
 
   function renderListBadge(counts) {
     if (!els.listBadge || !els.listTab) return;
-    const count = listWriteCount(counts);
-    const show = count > 0;
+    const info = listBadgeInfo(counts);
+    const show = info.count > 0;
     els.listBadge.hidden = !show;
-    els.listBadge.textContent = count > 99 ? '99+' : String(count);
-    els.listTab.setAttribute('aria-label', show ? '一覧、書き込み ' + count + '件' : '一覧');
+    els.listBadge.textContent = info.count > 99 ? '99+' : String(info.count);
+    els.listTab.setAttribute('aria-label', show ? '一覧、' + info.label + ' ' + info.count + '件' : '一覧');
   }
 
   function renderCounts(counts) {
