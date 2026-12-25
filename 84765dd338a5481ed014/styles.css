@@ -10,8 +10,10 @@
   --accent-rgb: 212, 163, 92;
   --accent-ink: #1c1410;
   --ok: #8fbf8a;
+  --ok-rgb: 143, 191, 138;
   --warn: #e0c07a;
   --bad: #d9897a;
+  --bad-rgb: 217, 137, 122;
   --panel: rgba(42, 31, 24, 0.72);
   --panel-quiet: rgba(28, 20, 16, 0.55);
   --field: rgba(16, 11, 8, 0.55);
@@ -354,6 +356,90 @@ body.is-loading-day .shell {
   color: var(--accent);
   opacity: 1;
   cursor: wait;
+}
+
+.notice-banner {
+  position: fixed;
+  top: calc(var(--brand-offset, 11rem) + 0.35rem);
+  left: 50%;
+  z-index: 35;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem 0.7rem;
+  align-items: start;
+  width: min(640px, calc(100% - 1.25rem));
+  padding: 0.72rem 0.75rem 0.72rem 0.82rem;
+  border: 1px solid rgba(var(--ok-rgb), 0.78);
+  border-left: 5px solid var(--ok);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 48%),
+    linear-gradient(90deg, rgba(var(--ok-rgb), 0.42), rgba(var(--ok-rgb), 0.22)),
+    var(--bg1);
+  color: var(--ink);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(var(--ok-rgb), 0.18);
+  transform: translateX(-50%);
+}
+
+.notice-banner[hidden] {
+  display: none;
+}
+
+.notice-banner.is-error {
+  border-color: rgba(var(--bad-rgb), 0.82);
+  border-left-color: var(--bad);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 48%),
+    linear-gradient(90deg, rgba(var(--bad-rgb), 0.48), rgba(var(--bad-rgb), 0.24)),
+    var(--bg1);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(var(--bad-rgb), 0.22);
+}
+
+.notice-banner.is-pending {
+  border-color: rgba(var(--ink-rgb), 0.38);
+  border-left-color: var(--muted);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 48%),
+    var(--card);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+}
+
+.notice-banner__label {
+  margin: 0;
+  color: #d7f0d2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.notice-banner.is-error .notice-banner__label {
+  color: #ffd2c8;
+}
+
+.notice-banner.is-pending .notice-banner__label {
+  color: var(--ink);
+}
+
+.notice-banner__text {
+  margin: 0.12rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.notice-banner__close {
+  margin: 0;
+  padding: 0.15rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: 0.82;
+  cursor: pointer;
 }
 
 .pull-indicator {
@@ -1505,6 +1591,7 @@ details summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .notice-banner,
   .tabs,
   .tabs.is-pressed,
   .tabs__thumb,
